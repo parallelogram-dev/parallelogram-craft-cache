@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace parallelogram\cache\test\TestAsset\Fake;
 
+use DateTimeImmutable;
 use Override;
+use parallelogram\cache\store\FileScanInterface;
 use parallelogram\cache\store\PageFilesInterface;
 
+use function array_key_exists;
+use function array_keys;
+
 /**
- * An in-memory cache folder for unit tests.
+ * An in-memory cache folder for unit tests. Every file counts as a page,
+ * and {@see $temporaries} stands in for leftover temporary files.
  *
  * @internal
  */
-final class InMemoryPageFiles implements PageFilesInterface
+final class InMemoryPageFiles implements PageFilesInterface, FileScanInterface
 {
     public bool $cleared = false;
 
@@ -22,6 +28,8 @@ final class InMemoryPageFiles implements PageFilesInterface
     public array $files = [];
 
     public ?string $marker = null;
+
+    public int $temporaries = 0;
 
     #[Override]
     public function clear(): void
@@ -34,6 +42,27 @@ final class InMemoryPageFiles implements PageFilesInterface
     public function delete(string $path): void
     {
         unset($this->files[$path]);
+    }
+
+    #[Override]
+    public function deleteTemporaries(DateTimeImmutable $before): int
+    {
+        $deleted           = $this->temporaries;
+        $this->temporaries = 0;
+
+        return $deleted;
+    }
+
+    #[Override]
+    public function exists(string $path): bool
+    {
+        return array_key_exists($path, $this->files);
+    }
+
+    #[Override]
+    public function pagePaths(): array
+    {
+        return array_keys($this->files);
     }
 
     #[Override]

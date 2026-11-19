@@ -9,11 +9,13 @@ use craft\db\Table;
 use Override;
 use parallelogram\cache\craft\DbPageIndex;
 use parallelogram\cache\craft\DbPendingUrls;
+use parallelogram\cache\craft\DbSweepState;
 
 /**
  * Creates the page index (one row per cached page, and the tags each page
- * used) and the list of URLs waiting to be warmed again. Uninstalling drops
- * them. Each table is created only when it's missing.
+ * used), the list of URLs waiting to be warmed again, and the times the
+ * sweep last ran. Uninstalling drops them. Each table is created only when
+ * it's missing.
  *
  * @internal
  */
@@ -22,6 +24,7 @@ final class Install extends Migration
     #[Override]
     public function safeDown(): bool
     {
+        $this->dropTableIfExists(DbSweepState::TABLE);
         $this->dropTableIfExists(DbPendingUrls::TABLE);
         $this->dropTableIfExists(DbPageIndex::TAGS);
         $this->dropTableIfExists(DbPageIndex::PAGES);
@@ -38,11 +41,20 @@ final class Install extends Migration
 
         if (! $this->db->tableExists(DbPendingUrls::TABLE)) {
             $this->createTable(DbPendingUrls::TABLE, [
-                'id'      => $this->primaryKey(),
-                'urlHash' => $this->char(40)->notNull(),
-                'url'     => $this->text()->notNull(),
+                'id'          => $this->primaryKey(),
+                'urlHash'     => $this->char(40)->notNull(),
+                'url'         => $this->text()->notNull(),
+                'dateCreated' => $this->dateTime()->notNull(),
             ]);
             $this->createIndex(null, DbPendingUrls::TABLE, ['urlHash'], unique: true);
+        }
+
+        if (! $this->db->tableExists(DbSweepState::TABLE)) {
+            $this->createTable(DbSweepState::TABLE, [
+                'name' => $this->string(64)->notNull(),
+                'at'   => $this->dateTime()->notNull(),
+                'PRIMARY KEY([[name]])',
+            ]);
         }
 
         return true;

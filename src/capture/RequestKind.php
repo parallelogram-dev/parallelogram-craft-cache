@@ -41,8 +41,24 @@ final readonly class RequestKind
         return 'GET' === $this->method && $this->isOrdinaryPage();
     }
 
+    /**
+     * Whether a stored page could have been sent, but the visitor's bypass
+     * cookie stopped it.
+     */
+    public function isBypassed(): bool
+    {
+        return (
+            $this->hasBypassCookie && in_array($this->method, ['GET', 'HEAD'], strict: true) && $this->isCacheablePage()
+        );
+    }
+
+    private function isCacheablePage(): bool
+    {
+        return $this->isSiteRequest && ! $this->isActionRequest && ! $this->isPreview;
+    }
+
     private function isOrdinaryPage(): bool
     {
-        return $this->isSiteRequest && ! $this->isActionRequest && ! $this->isPreview && ! $this->hasBypassCookie;
+        return $this->isCacheablePage() && ! $this->hasBypassCookie;
     }
 }

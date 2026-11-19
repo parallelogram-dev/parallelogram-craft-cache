@@ -7,10 +7,13 @@ namespace parallelogram\cache\craft;
 use Craft;
 use craft\db\Query;
 use craft\helpers\Db;
+use DateTimeImmutable;
 use Override;
 use parallelogram\cache\index\CachedPage;
+use parallelogram\cache\index\PageAgesInterface;
 use parallelogram\cache\index\PageIndexInterface;
 use parallelogram\cache\index\TagKey;
+use parallelogram\cache\support\Dates;
 use parallelogram\cache\support\Row;
 use yii\db\Exception;
 
@@ -25,7 +28,7 @@ use const SORT_ASC;
  *
  * @internal
  */
-final readonly class DbPageIndex implements PageIndexInterface
+final readonly class DbPageIndex implements PageIndexInterface, PageAgesInterface
 {
     public const string PAGES = '{{%pcache_pages}}';
 
@@ -86,6 +89,21 @@ final readonly class DbPageIndex implements PageIndexInterface
             ->where(['tag' => TagKey::ofAll($tags)]);
 
         return self::pages(self::query()->where(['id' => $pageIds]));
+    }
+
+    #[Override]
+    public function olderThan(DateTimeImmutable $before): array
+    {
+        return self::pages(self::query()->where(['<', 'dateCreated', Db::prepareDateForDb($before)]));
+    }
+
+    #[Override]
+    public function oldest(): ?DateTimeImmutable
+    {
+        return Dates::fromDb(
+            (new Query())->from(self::PAGES)
+                ->min('dateCreated'),
+        );
     }
 
     /**

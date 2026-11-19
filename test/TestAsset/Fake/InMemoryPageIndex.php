@@ -4,19 +4,28 @@ declare(strict_types=1);
 
 namespace parallelogram\cache\test\TestAsset\Fake;
 
+use DateTimeImmutable;
 use Override;
 use parallelogram\cache\index\CachedPage;
+use parallelogram\cache\index\PageAgesInterface;
 use parallelogram\cache\index\PageIndexInterface;
 
 use function array_intersect;
+use function min;
 
 /**
- * An in-memory page index for unit tests.
+ * An in-memory page index for unit tests. Pages are recorded at a fixed
+ * time unless {@see recordAt()} says otherwise.
  *
  * @internal
  */
-final class InMemoryPageIndex implements PageIndexInterface
+final class InMemoryPageIndex implements PageIndexInterface, PageAgesInterface
 {
+    /**
+     * @var array<string, DateTimeImmutable>
+     */
+    private array $created = [];
+
     /**
      * @var array<string, array{CachedPage, list<string>}>
      */
@@ -32,6 +41,7 @@ final class InMemoryPageIndex implements PageIndexInterface
     public function clear(): void
     {
         $this->records = [];
+        $this->created = [];
     }
 
     #[Override]
@@ -56,16 +66,37 @@ final class InMemoryPageIndex implements PageIndexInterface
     }
 
     #[Override]
+    public function olderThan(DateTimeImmutable $before): array
+    {
+        return $this->matching(fn(CachedPage $page): bool => ($this->created[$page->path] ?? $before) < $before);
+    }
+
+    #[Override]
+    public function oldest(): ?DateTimeImmutable
+    {
+        return [] === $this->created ? null : min($this->created);
+    }
+
+    #[Override]
     public function record(CachedPage $page, array $tags): void
     {
+        $this->recordAt($page, $tags, new DateTimeImmutable('2026-01-01 00:00:00'));
+    }
+
+    /**
+     * @param list<string> $tags
+     */
+    public function recordAt(CachedPage $page, array $tags, DateTimeImmutable $at): void
+    {
         $this->records[$page->path] = [$page, $tags];
+        $this->created[$page->path] = $at;
     }
 
     #[Override]
     public function remove(array $pages): void
     {
         foreach ($pages as $page) {
-            unset($this->records[$page->path]);
+            unset($this->records[$page->path], $this->created[$page->path]);
         }
     }
 

@@ -58,6 +58,28 @@ final readonly class Purger
     }
 
     /**
+     * Deletes particular pages.
+     *
+     * @param list<CachedPage> $pages
+     *
+     * @return list<string> Their URLs.
+     *
+     * @throws StorageException
+     */
+    public function pages(array $pages): array
+    {
+        foreach ($pages as $page) {
+            $this->files->delete($page->path);
+        }
+
+        if ([] !== $pages) {
+            $this->index->remove($pages);
+        }
+
+        return self::urls($pages);
+    }
+
+    /**
      * Deletes the pages the invalidated tags reach.
      *
      * @param list<string> $tags
@@ -90,16 +112,6 @@ final readonly class Purger
             $pages[$page->path] = $page;
         }
 
-        $pages = array_values($pages);
-
-        foreach ($pages as $page) {
-            $this->files->delete($page->path);
-        }
-
-        if ([] !== $pages) {
-            $this->index->remove($pages);
-        }
-
-        return self::urls($pages);
+        return $this->pages(array_values($pages));
     }
 }

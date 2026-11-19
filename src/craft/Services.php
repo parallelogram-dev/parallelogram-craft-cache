@@ -57,7 +57,15 @@ final class Services
 
     public static function files(Settings $settings): PageFiles
     {
-        return new PageFiles(self::webRoot() . '/' . $settings->cacheFolder);
+        return new PageFiles(self::folder($settings));
+    }
+
+    /**
+     * The cache folder's absolute path.
+     */
+    public static function folder(Settings $settings): string
+    {
+        return self::webRoot() . '/' . $settings->cacheFolder;
     }
 
     public static function index(): DbPageIndex

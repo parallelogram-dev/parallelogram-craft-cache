@@ -19,6 +19,22 @@ use PHPUnit\Framework\TestCase;
 final class RequestKindTest extends TestCase
 {
     /**
+     * @return array<string, array{array{string, bool, bool, bool, bool}, bool}>
+     */
+    public static function provideBypasses(): array
+    {
+        return [
+            'logged-in GET'     => [['GET', true, false, false, true], true],
+            'logged-in HEAD'    => [['HEAD', true, false, false, true], true],
+            'logged-in POST'    => [['POST', true, false, false, true], false],
+            'logged-in action'  => [['GET', true, true, false, true], false],
+            'logged-in preview' => [['GET', true, false, true, true], false],
+            'logged-in CP'      => [['GET', false, false, false, true], false],
+            'anonymous visitor' => [['GET', true, false, false, false], false],
+        ];
+    }
+
+    /**
      * @return array<string, array{array{string, bool, bool, bool, bool}, bool, bool}>
      */
     public static function provideRequests(): array
@@ -32,6 +48,16 @@ final class RequestKindTest extends TestCase
             'preview or token'  => [['GET', true, false, true, false], false, false],
             'logged-in visitor' => [['GET', true, false, false, true], false, false],
         ];
+    }
+
+    /**
+     * @param array{string, bool, bool, bool, bool} $facts
+     */
+    #[DataProvider('provideBypasses')]
+    #[Test]
+    public function saysWhenOnlyTheBypassCookieSkippedTheCache(array $facts, bool $bypassed): void
+    {
+        static::assertSame($bypassed, (new RequestKind(...$facts))->isBypassed());
     }
 
     /**

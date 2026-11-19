@@ -2,7 +2,7 @@
 
 Full-page static caching for Craft CMS 5. Each page is stored as a plain HTML file that nginx serves without starting PHP, and is deleted the moment anything it used changes.
 
-> **Status:** 0.1.0 in development. This release covers storing, tagging and purging pages, the bypass cookie and the nginx include. Re-warming, the dynamic-content endpoint, the sweep command, diagnostics and Cloudflare edge caching follow.
+> **Status:** 0.1.0 in development. This release covers storing, tagging and purging pages, the bypass cookie, the nginx include, warming, the dynamic-content endpoint, the sweep command and diagnostics. Cloudflare edge caching follows.
 
 ## Requirements
 
@@ -88,6 +88,22 @@ For a site without a shared include, print a standalone version with its own `lo
 php craft p-cache/nginx --standalone
 ```
 
+Both forms add an `X-P-Cache: hit (nginx)` header to pages nginx sends from the cache. nginx only knows which file `try_files` chose once it's sending the response, so the header's value comes from a `map` in the `http` block. Print it with:
+
+```bash
+php craft p-cache/nginx --http
+```
+
+```nginx
+map $uri $p_cache_hit {
+    volatile;
+    "~^/cache/p\-cache/" "hit (nginx)";
+    default "";
+}
+```
+
+Install it once per server, outside every `server {}` block (for example as `/etc/nginx/conf.d/p-cache.conf`), however many sites use it. Defining the map twice is an error, and without it the site include fails `nginx -t` with an unknown `$p_cache_hit` variable. Sites with different cache folders need one line each in the same map. The `add_header` sits at server level, so a `location` that serves cached pages must not have `add_header` lines of its own, or nginx drops the server-level ones there.
+
 nginx serves a cached page only when all of these are true:
 
 - the method is `GET` or `HEAD`
@@ -97,6 +113,19 @@ nginx serves a cached page only when all of these are true:
 Everything else falls through to PHP, which applies the same rules plus the ones nginx can't check, such as the allowlisted variants and the build stamp.
 
 Regenerate the include whenever the cache folder or the ignored parameters change.
+
+### The X-P-Cache header
+
+Every cacheable page says how it was answered:
+
+| Value | Meaning |
+|---|---|
+| `hit (nginx)` | nginx sent the cached file without PHP. |
+| `hit (php)` | PHP sent the cached file: an allowlisted query variant, or the nginx include isn't installed. |
+| `miss` | The page was rendered and has just been cached. |
+| `bypass` | The page could have come from the cache, but the visitor has the bypass cookie. |
+
+Pages that can't be cached at all (previews, actions, other methods, unknown query strings) carry no header.
 
 ## Logged-in visitors
 
@@ -113,6 +142,36 @@ php craft p-cache/deploy
 It purges everything when the build stamp has changed since the last deploy, then records the new stamp and queues warming the cache again. `--force` purges whatever the stamp says, and `--no-warm` skips the warm.
 
 Console commands and the queue only know the web root when `CRAFT_WEB_ROOT` is set in `.env`. Without it, the plugin assumes `@root/web`.
+
+## The sweep
+
+Add the sweep to cron, every few minutes:
+
+```bash
+*/5 * * * * cd /path/to/site && php craft p-cache/sweep
+```
+
+Each run:
+
+- **Scheduled entries.** Entries whose post date or expiry date passed since the last sweep have their caches invalidated, as a save would. That purges their pages and the listings showing them. The first sweep looks back to when the oldest page still cached was rendered, since anything earlier was already reflected in it.
+- **Old pages.** Pages older than `maxAge` days are deleted, and warmed again like any other purge.
+- **Orphans**, at most once an hour. Index rows whose file has gone are dropped, files the index doesn't list are deleted (left behind when a site is deleted, or when a purge failed), and temporary files from writes that never finished are removed after an hour.
+
+The sweep records when it ran, for the diagnostics page.
+
+## Diagnostics
+
+**Utilities → Cache diagnostics** (admins only) checks:
+
+- **Cache folder:** caching is on and PHP can write the folder.
+- **Build stamp:** `p-cache/deploy` has run for this build, and none of the 50 oldest cached files carries another build's stamp. nginx can't read stamps, so it serves an earlier build's pages until the deploy command purges them.
+- **Cached pages:** how many per site, and whether any are older than the max age (the sweep should have deleted them).
+- **Sweep:** it ran in the last 30 minutes.
+- **Re-warming:** no purged URL has waited more than ten minutes past the refresh delay, which would mean nothing is running Craft's queue.
+- **Pages without element tags:** pages that recorded no element while rendering. Saving an entry never purges them; only global changes, deploys and the max age do. That's right for pages without CMS content, but on other pages it usually means something cached its output where Craft couldn't see, such as a cache built without element tags or content loaded outside an element query. Craft's own `{% cache %}` blocks replay their tags and are fine. The check can't see inside other caches, so it lists up to five such URLs to look at.
+- **Serving:** it requests the most recently cached URL from the server, as a visitor and again with the bypass cookie, and reads the `X-P-Cache` header. It reports whether nginx served it, PHP served it (the include isn't installed), it came from the cache without the header (the map is missing), or something else answered. A visitor with the bypass cookie must not get a cached page.
+
+The page also shows the bypass cookie and the nginx include and map to copy.
 
 ## Warming
 
@@ -265,7 +324,7 @@ All settings deploy with project config, or can be set in `config/p-cache.php`:
 | `excludedUris` | `[]` | Never cached, even when included. |
 | `queryParams` | `['page']` | Cached as their own variants. |
 | `ignoredParams` | `['utm_*', 'gclid', 'fbclid']` | Still get the page's own file. |
-| `maxAge` | `7` | Days before the sweep deletes a page. The sweep arrives in a later release. |
+| `maxAge` | `7` | Days before the sweep deletes a page. |
 | `stampVariable` | `VERSION` | The environment variable holding the build stamp. |
 | `bypassCookie` | `p-cache-bypass` | Name of the logged-in cookie. |
 | `refreshPurged` | `true` | Warm purged pages again after a change. |

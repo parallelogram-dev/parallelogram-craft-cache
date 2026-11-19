@@ -18,6 +18,12 @@ use yii\console\ExitCode;
 final class NginxController extends Controller
 {
     /**
+     * Print the `map` for nginx's `http` block, which marks pages served from
+     * the cache with `X-P-Cache: hit (nginx)`.
+     */
+    public bool $http = false;
+
+    /**
      * Print a complete `location /` block instead of setting `$cache_path`
      * for a shared Craft include to serve.
      */
@@ -33,11 +39,13 @@ final class NginxController extends Controller
             return ExitCode::UNAVAILABLE;
         }
 
-        $this->stdout(
-            $this->standalone
-                ? Services::nginx($plugin->getSettings())->standalone()
-                : Services::nginx($plugin->getSettings())->forSharedInclude(),
-        );
+        $nginx = Services::nginx($plugin->getSettings());
+
+        $this->stdout(match (true) {
+            $this->http       => $nginx->forHttpBlock(),
+            $this->standalone => $nginx->standalone(),
+            default           => $nginx->forSharedInclude(),
+        });
 
         return ExitCode::OK;
     }
@@ -48,6 +56,6 @@ final class NginxController extends Controller
     #[Override]
     public function options($actionID): array
     {
-        return [...parent::options($actionID), 'standalone'];
+        return [...parent::options($actionID), 'http', 'standalone'];
     }
 }

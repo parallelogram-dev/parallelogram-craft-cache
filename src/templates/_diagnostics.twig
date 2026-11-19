@@ -1,0 +1,36 @@
+{% if not allowed %}
+    <p>{{ 'Only admins can see the cache diagnostics.'|t('p-cache') }}</p>
+{% else %}
+    {% set colours = {ok: 'green', warning: 'orange', error: 'red', info: 'light'} %}
+    <table class="data fullwidth">
+        <tbody>
+        {% for check in checks %}
+            <tr data-status="{{ check.status.value }}">
+                <th scope="row"><span class="status {{ colours[check.status.value] }}"></span>{{ check.title|t('p-cache') }}</th>
+                <td>
+                    {{ check.message }}
+                    {% if check.details %}
+                        <ul class="bullets">
+                            {% for detail in check.details %}<li>{{ detail }}</li>{% endfor %}
+                        </ul>
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    <hr>
+
+    <h2>{{ 'The bypass cookie'|t('p-cache') }}</h2>
+    <p>{{ 'Logging in sets the {cookie} cookie and logging out clears it. While a visitor has it, nginx and PHP skip the cache, so editors always see fresh pages, with X-P-Cache: bypass on each one.'|t('p-cache', {cookie: cookie}) }}</p>
+
+    <h2>{{ 'nginx'|t('p-cache') }}</h2>
+    <p>{{ 'Put this map in the http block once per server (for example /etc/nginx/conf.d/p-cache.conf). It marks pages nginx sends from the cache with X-P-Cache: hit (nginx).'|t('p-cache') }}</p>
+    <textarea class="text fullwidth code" rows="7" readonly>{{ http }}</textarea>
+    <p>{{ 'Include this in the site\'s server block, after a shared Craft include that serves $cache_path first:'|t('p-cache') }}</p>
+    <textarea class="text fullwidth code" rows="22" readonly>{{ shared }}</textarea>
+    <p>{{ 'Or, for a site without one, this standalone form with its own location block:'|t('p-cache') }}</p>
+    <textarea class="text fullwidth code" rows="24" readonly>{{ standalone }}</textarea>
+    <p class="light">{{ 'php craft p-cache/nginx prints the same, with --http for the map and --standalone for the second form. Reload nginx after installing them.'|t('p-cache') }}</p>
+{% endif %}

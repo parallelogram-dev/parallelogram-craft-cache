@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace parallelogram\cache\test\Craft;
 
 use Craft;
+use DateTimeImmutable;
 use Override;
 use parallelogram\cache\craft\DbPageIndex;
 use parallelogram\cache\index\CachedPage;
+use parallelogram\cache\support\Dates;
 use parallelogram\cache\test\Trait\UsesCraftAppTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 
@@ -21,6 +24,7 @@ use function str_repeat;
  * @internal
  */
 #[CoversClass(DbPageIndex::class)]
+#[UsesClass(Dates::class)]
 #[Group('integration')]
 #[Group('craft')]
 final class DbPageIndexTest extends TestCase
@@ -83,6 +87,38 @@ final class DbPageIndexTest extends TestCase
         $this->index->record($this->page('news'), [$long]);
 
         static::assertEquals([$this->page('news')], $this->index->forTags([$long]));
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function knowsNoOldestPageWhenNothingIsCached(): void
+    {
+        static::assertNull($this->index->oldest());
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function knowsWhenPagesWereRendered(): void
+    {
+        $this->index->record($this->page('news'), []);
+        $this->index->record($this->page('about'), []);
+        Craft::$app->getDb()
+            ->createCommand()
+            ->update(
+                DbPageIndex::PAGES,
+                ['dateCreated' => '2026-01-01 00:00:00'],
+                ['path' => 'https/a/news/index.html'],
+            )
+            ->execute();
+
+        static::assertEquals(
+            [new DateTimeImmutable('2026-01-01T00:00:00+00:00'), [$this->page('news')]],
+            [$this->index->oldest(), $this->index->olderThan(new DateTimeImmutable('2026-06-01T00:00:00+00:00'))],
+        );
     }
 
     /**

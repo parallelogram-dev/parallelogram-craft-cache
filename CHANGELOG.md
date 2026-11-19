@@ -25,6 +25,10 @@
 - `EVENT_REGISTER_FRAGMENTS` registers fragments as plain values, HTML from a callable, or a site template.
 - `pCache.csrfInput()`, `pCache.fragment()` and `pCache.dynamicScript()` place per-visitor content on cached pages and fill it without ParallelogramJS.
 - A page about to be cached with a real CSRF token in it is still cached, and logs a warning naming its URL.
+- The `p-cache/sweep` command, for cron: purges entries that went live or expired since the last run, deletes pages older than `maxAge` (and warms them again), and at most hourly removes orphaned index rows, stray files and stale temporary files.
+- An `X-P-Cache` response header: `hit (nginx)`, `hit (php)`, `miss` or `bypass`.
+- `p-cache/nginx --http` prints the `map` for nginx's `http` block that sets `X-P-Cache: hit (nginx)`, and both includes add the header.
+- Utilities → Cache diagnostics, for admins: cache folder, build stamp, cached pages per site, pages past the max age, the sweep's last run, purged pages waiting for the queue, pages without element tags, and a live serving check over HTTP, plus the nginx include and map to copy.
 
 ### Fixed
 

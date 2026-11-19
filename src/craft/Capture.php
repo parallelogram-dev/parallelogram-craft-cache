@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace parallelogram\cache\craft;
 
+use parallelogram\cache\capture\CacheHeader;
 use parallelogram\cache\capture\PlannedPage;
 use parallelogram\cache\dynamic\PageWarnings;
 use parallelogram\cache\index\CachedPage;
@@ -57,7 +58,8 @@ final class Capture
     }
 
     /**
-     * Stores the prepared response when it's a successful HTML page.
+     * Stores the prepared response when it's a successful HTML page, and
+     * marks it as a cache miss.
      *
      * @return bool Whether the page was stored.
      *
@@ -83,6 +85,7 @@ final class Capture
         $this->warnings->check($page->url, $html);
         $this->files->write($page->path, $html . $this->stamp->mark());
         $this->index->record(new CachedPage($page->path, $page->url, $this->siteId), $tags);
+        $response->getHeaders()->set(CacheHeader::NAME, value: CacheHeader::MISS);
 
         return true;
     }

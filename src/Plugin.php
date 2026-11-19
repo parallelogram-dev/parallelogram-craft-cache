@@ -18,11 +18,13 @@ use craft\web\UrlManager;
 use craft\web\View;
 use InvalidArgumentException;
 use Override;
+use parallelogram\cache\capture\CacheHeader;
 use parallelogram\cache\craft\BypassCookie;
 use parallelogram\cache\craft\DynamicServices;
 use parallelogram\cache\craft\PageRequests;
 use parallelogram\cache\craft\Purges;
 use parallelogram\cache\craft\Refreshes;
+use parallelogram\cache\craft\RequestReader;
 use parallelogram\cache\craft\Services;
 use parallelogram\cache\dynamic\FragmentRegistry;
 use parallelogram\cache\events\PagesPurgedEvent;
@@ -32,6 +34,7 @@ use parallelogram\cache\purge\Purger;
 use parallelogram\cache\store\StorageException;
 use parallelogram\cache\twig\PCacheExtension;
 use parallelogram\cache\twig\PCacheVariable;
+use parallelogram\cache\utilities\DiagnosticsUtility;
 use parallelogram\cache\utilities\WarmUtility;
 use parallelogram\craftkit\craft\InvalidationEvents;
 use Random\RandomException;
@@ -113,7 +116,8 @@ final class Plugin extends BasePlugin
      * Answers or captures a request, if it's a cacheable page: when a current
      * file exists for it, the app's catch-all route sends that file instead
      * of rendering; otherwise the rendered response is stored once it's
-     * prepared.
+     * prepared. A visitor whose bypass cookie skips the cache is told so in
+     * the `X-P-Cache` header.
      *
      * @return string|null The cached HTML that will be sent, if any.
      *
@@ -127,6 +131,12 @@ final class Plugin extends BasePlugin
 
         if (! $settings->enabled || ! $request instanceof Request || $request->getIsConsoleRequest()) {
             return null;
+        }
+
+        if (RequestReader::kind($request, $settings->bypassCookie)->isBypassed()) {
+            $response = Craft::$app->getResponse();
+            assert($response instanceof WebResponse, description: 'Only web requests reach this point.');
+            $response->getHeaders()->set(CacheHeader::NAME, value: CacheHeader::BYPASS);
         }
 
         $capture = Services::capture($settings);
@@ -190,6 +200,7 @@ final class Plugin extends BasePlugin
                 RegisterComponentTypesEvent $event,
             ): void {
                 $event->types[] = WarmUtility::class;
+                $event->types[] = DiagnosticsUtility::class;
             },
         );
         Event::on(

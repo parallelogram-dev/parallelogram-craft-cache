@@ -27,6 +27,7 @@ use parallelogram\cache\Plugin;
 use parallelogram\cache\support\Row;
 use parallelogram\cache\test\Trait\StubsRequestsTrait;
 use parallelogram\cache\test\Trait\UsesCraftAppTrait;
+use parallelogram\cache\utilities\DiagnosticsUtility;
 use parallelogram\cache\utilities\WarmUtility;
 use parallelogram\craftkit\craft\CraftInvalidator;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -77,13 +78,16 @@ final class PluginTest extends TestCase
     }
 
     #[Test]
-    public function addsItsUtility(): void
+    public function addsItsUtilities(): void
     {
         $event = new RegisterComponentTypesEvent(['types' => []]);
 
         Event::trigger(Utilities::class, Utilities::EVENT_REGISTER_UTILITIES, $event);
 
-        static::assertTrue(in_array(WarmUtility::class, $event->types, strict: true));
+        static::assertSame([true, true], [
+            in_array(WarmUtility::class, $event->types, strict: true),
+            in_array(DiagnosticsUtility::class, $event->types, strict: true),
+        ]);
     }
 
     /**
@@ -228,6 +232,23 @@ final class PluginTest extends TestCase
         $this->plugin()->setSettings(['enabled' => false]);
 
         static::assertSame([null, null, null], [$first, $second, $this->plugin()->handle(self::stubRequest())]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function marksAPageTheBypassCookieSkippedTheCacheFor(): void
+    {
+        $this->plugin()->handle(self::stubRequest(facts: ['fakeCookies' => self::cookies('p-cache-bypass')]));
+        $marked = self::webResponse(Craft::$app->getResponse())->getHeaders()->get('X-P-Cache');
+        self::webResponse(Craft::$app->getResponse())->getHeaders()->remove('X-P-Cache');
+        $this->plugin()->handle(self::stubRequest());
+
+        static::assertSame(['bypass', null], [
+            $marked,
+            self::webResponse(Craft::$app->getResponse())->getHeaders()->get('X-P-Cache'),
+        ]);
     }
 
     /**

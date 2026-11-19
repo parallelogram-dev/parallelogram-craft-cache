@@ -95,15 +95,22 @@ final class CaptureTest extends TestCase
         $capture->begin(new PlannedPage('https/a/index.html', 'https://a/'), siteId: 2);
         $this->collector->collect(['element::5', 'p::nav:main']);
 
-        $stored = $capture->finish(self::response(200, type: 'text/html; charset=UTF-8', content: '<p>Hi</p>'));
+        $response = self::response(200, type: 'text/html; charset=UTF-8', content: '<p>Hi</p>');
+        $stored   = $capture->finish($response);
 
         static::assertEquals(
             [
                 true,
                 '<p>Hi</p><!-- Cached by Parallelogram Cache, build 7 -->',
                 [new CachedPage('https/a/index.html', 'https://a/', 2)],
+                'miss',
             ],
-            [$stored, $this->files->read('https/a/index.html'), $this->index->forTags(['p::nav:main'])],
+            [
+                $stored,
+                $this->files->read('https/a/index.html'),
+                $this->index->forTags(['p::nav:main']),
+                $response->getHeaders()->get('X-P-Cache'),
+            ],
         );
     }
 

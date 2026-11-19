@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace parallelogram\cache\controllers;
 
 use craft\web\Controller;
+use parallelogram\cache\capture\CacheHeader;
 use parallelogram\cache\Plugin;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
@@ -32,7 +33,7 @@ final class PagesController extends Controller
         $this->response->format  = Response::FORMAT_RAW;
         $this->response->content = $html;
         $this->response->getHeaders()->set('Content-Type', value: 'text/html; charset=UTF-8');
-        $this->response->getHeaders()->set('X-P-Cache', value: 'hit');
+        $this->response->getHeaders()->set(CacheHeader::NAME, value: CacheHeader::HIT_PHP);
 
         return $this->response;
     }

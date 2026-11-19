@@ -58,7 +58,7 @@ final class PagesControllerTest extends TestCase
         static::assertInstanceOf(Response::class, $response);
 
         static::assertSame(
-            ["<p>News</p>{$stamp->mark()}", 'text/html; charset=UTF-8', 'hit'],
+            ["<p>News</p>{$stamp->mark()}", 'text/html; charset=UTF-8', 'hit (php)'],
             [
                 $response->content,
                 $response->getHeaders()->get('Content-Type'),

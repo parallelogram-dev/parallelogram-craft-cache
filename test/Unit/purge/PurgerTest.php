@@ -64,9 +64,33 @@ final class PurgerTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function deletesNothingForNoPages(): void
+    {
+        static::assertSame([[], 3], [$this->purger()->pages([]), count($this->index->all())]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function deletesNothingWhenNoPageCarriesTheTags(): void
     {
         static::assertSame([[], 3], [$this->purger()->tags(['element::99']), count($this->index->all())]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function deletesParticularPages(): void
+    {
+        $news = new CachedPage('news/index.html', 'https://example.test/news', 1);
+
+        static::assertSame([['https://example.test/news'], ['home/index.html', 'fr/index.html'], 2], [
+            $this->purger()->pages([$news]),
+            array_keys($this->files->files),
+            count($this->index->all()),
+        ]);
     }
 
     /**

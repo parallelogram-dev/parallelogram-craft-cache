@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace parallelogram\cache\test\Craft;
 
+use craft\helpers\Db;
 use FilesystemIterator;
 use Override;
 use parallelogram\cache\console\controllers\DeployController;
 use parallelogram\cache\console\controllers\NginxController;
+use parallelogram\cache\console\controllers\SweepController;
 use parallelogram\cache\console\controllers\WarmController;
+use parallelogram\cache\craft\DbSweepState;
 use parallelogram\cache\test\Trait\RunsCraftCommandsTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -37,6 +40,7 @@ use function unlink;
 #[CoversClass(NginxController::class)]
 #[CoversClass(DeployController::class)]
 #[CoversClass(WarmController::class)]
+#[CoversClass(SweepController::class)]
 #[Group('integration')]
 #[Group('craft')]
 final class CommandsProcessTest extends TestCase
@@ -71,6 +75,17 @@ final class CommandsProcessTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function printsTheMapForTheHttpBlock(): void
+    {
+        [$code, $output] = self::execute('p-cache/nginx --http');
+
+        static::assertSame([0, true], [$code, str_contains($output, 'map $uri $p_cache_hit {')]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function purgesOnceForEachNewBuild(): void
     {
         $environment = ['CRAFT_WEB_ROOT' => $this->webRoot];
@@ -99,6 +114,18 @@ final class CommandsProcessTest extends TestCase
         [$code, , $errors] = self::execute('p-cache/warm --site=nope');
 
         static::assertSame([64, true], [$code, str_contains($errors, 'no site with the handle “nope”')]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function sweeps(): void
+    {
+        [$code, $output] = self::execute('p-cache/sweep', ['CRAFT_WEB_ROOT' => $this->webRoot]);
+        Db::delete(DbSweepState::TABLE);
+
+        static::assertSame([0, true], [$code, str_contains($output, 'Entries that went live or expired:')]);
     }
 
     /**
