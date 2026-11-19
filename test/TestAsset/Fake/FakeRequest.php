@@ -33,7 +33,10 @@ final class FakeRequest extends Request
 
     public string $fakePath = 'news';
 
-    public int $fakePort = 443;
+    /**
+     * The port named in the `Host` header, if any.
+     */
+    public ?int $fakePort = null;
 
     public ?string $fakePreviewParam = null;
 
@@ -43,15 +46,18 @@ final class FakeRequest extends Request
     public array $fakeQuery = [];
 
     #[Override]
-    public function getCookies(): CookieCollection
-    {
-        return $this->fakeCookies ?? new CookieCollection([], ['readOnly' => true]);
-    }
-
-    #[Override]
     public function getHadToken(): bool
     {
         return $this->flags['hadToken'] ?? false;
+    }
+
+    #[Override]
+    public function getHostInfo(): string
+    {
+        $scheme = $this->getIsSecureConnection() ? 'https' : 'http';
+        $port   = null === $this->fakePort ? '' : ":{$this->fakePort}";
+
+        return "{$scheme}://{$this->fakeHost}{$port}";
     }
 
     #[Override]
@@ -103,12 +109,6 @@ final class FakeRequest extends Request
     }
 
     #[Override]
-    public function getPort(): int
-    {
-        return $this->fakePort;
-    }
-
-    #[Override]
     public function getPreviewParam(): ?string
     {
         return $this->fakePreviewParam;
@@ -121,6 +121,12 @@ final class FakeRequest extends Request
     public function getQueryParamsWithoutPath(): array
     {
         return $this->fakeQuery;
+    }
+
+    #[Override]
+    public function getRawCookies(): CookieCollection
+    {
+        return $this->fakeCookies ?? new CookieCollection([], ['readOnly' => true]);
     }
 
     #[Override]

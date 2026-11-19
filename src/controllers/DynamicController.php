@@ -13,7 +13,8 @@ use yii\web\Response;
 
 /**
  * `/p-cache/dynamic`: the per-visitor parts of cached pages, as JSON. It's
- * never cached, by the plugin, browsers or proxies.
+ * never cached, by the plugin, browsers or proxies. `fragments` is always a
+ * JSON object, even when empty, as the contract promises.
  *
  * @internal
  */
@@ -34,7 +35,8 @@ final class DynamicController extends Controller
             $this->request->getQueryParam('csrf'),
         );
 
-        $response = $this->asJson(DynamicServices::responder($plugin->fragments())->respond($request));
+        $body     = DynamicServices::responder($plugin->fragments())->respond($request);
+        $response = $this->asJson([...$body, 'fragments' => (object) $body['fragments']]);
         $response->getHeaders()->set('Cache-Control', value: 'no-store, private');
         $response->getHeaders()->set('X-Robots-Tag', value: 'noindex');
 

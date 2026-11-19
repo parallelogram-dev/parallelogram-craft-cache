@@ -88,9 +88,13 @@ final class NginxIncludeTest extends TestCase
                 if ($http_x_forwarded_proto = "https") {
                     set $p_cache_scheme https;
                 }
+                set $p_cache_host $host;
+                if ($http_host ~ ":(?!(?:80|443)$)([0-9]+)$") {
+                    set $p_cache_host ${host}_$1;
+                }
                 set $p_cache_path "";
                 if ($request_method ~ ^(GET|HEAD)$) {
-                    set $p_cache_path /cache/p-cache/$p_cache_scheme/$host$uri/index.html;
+                    set $p_cache_path /cache/p-cache/$p_cache_scheme/$p_cache_host$uri/index.html;
                 }
                 set $p_cache_args $args;
                 if ($p_cache_args ~ "^((utm_[^=&]*|gclid|fb\.clid)(=[^&]*)?(&|$))+$") {

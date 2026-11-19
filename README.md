@@ -54,7 +54,7 @@ Pages are written under `{web root}/cache/p-cache/{scheme}/{host}/{path}/`:
 - `index.html` holds the page.
 - `index~{sha1 of the query string}.html` holds each allowlisted query variant.
 
-The host carries any port other than 80 or 443 (`example.test_8080`). The scheme follows Craft, so `X-Forwarded-Proto: https` from Cloudflare counts. A plain-HTTP request to the origin therefore can't fill the cache with `http://` URLs for HTTPS visitors.
+The host carries any port other than 80 or 443 that the visitor's `Host` header names (`example.test_8080`); the port the server listens on behind a proxy doesn't count. PHP and the nginx include read it the same way. The scheme follows Craft, so `X-Forwarded-Proto: https` from Cloudflare counts. A plain-HTTP request to the origin therefore can't fill the cache with `http://` URLs for HTTPS visitors.
 
 Each file ends with an HTML comment carrying the build stamp:
 

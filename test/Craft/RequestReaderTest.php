@@ -39,6 +39,18 @@ final class RequestReaderTest extends TestCase
     }
 
     /**
+     * @return array<string, array{int|null}>
+     */
+    public static function provideStandardOrMissingPorts(): array
+    {
+        return [
+            'no port in the Host header' => [null],
+            'port 80 named'              => [80],
+            'port 443 named'             => [443],
+        ];
+    }
+
+    /**
      * @throws Throwable
      */
     #[Test]
@@ -47,6 +59,22 @@ final class RequestReaderTest extends TestCase
         static::assertEquals(
             new Location('http', 'example.test_8080', ''),
             RequestReader::location(self::stubRequest('', facts: ['fakePort' => 8080, 'flags' => ['secure' => false]])),
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[DataProvider('provideStandardOrMissingPorts')]
+    #[Test]
+    public function leavesTheHostAloneWithoutANonStandardPortInTheHostHeader(?int $port): void
+    {
+        static::assertSame(
+            'example.test',
+            RequestReader::location(self::stubRequest('', facts: [
+                'fakePort' => $port,
+                'flags'    => ['secure' => false],
+            ]))->host,
         );
     }
 

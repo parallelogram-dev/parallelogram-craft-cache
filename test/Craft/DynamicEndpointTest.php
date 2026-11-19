@@ -29,6 +29,7 @@ use function bin2hex;
 use function file_put_contents;
 use function is_array;
 use function is_string;
+use function json_encode;
 use function mkdir;
 use function random_bytes;
 use function rmdir;
@@ -106,16 +107,25 @@ final class DynamicEndpointTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function answersNoFragmentsAsAnEmptyObject(): void
+    {
+        static::assertSame('{"fragments":{}}', json_encode(self::ask(['fragments' => 'unknown'])->data));
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function answersWithFragmentsAndTheTokenAndIsNeverCached(): void
     {
         $response = self::ask(['fragments' => 'count,greeting,broken,unknown', 'csrf' => '1']);
         $headers  = $response->getHeaders();
         $request  = self::request();
 
-        static::assertSame(
+        static::assertEquals(
             [
                 [
-                    'fragments' => ['count' => ['value' => 3], 'greeting' => ['html' => "<p>Hi Ada</p>\n"]],
+                    'fragments' => (object) ['count' => ['value' => 3], 'greeting' => ['html' => "<p>Hi Ada</p>\n"]],
                     'csrf'      => ['name' => $request->csrfParam, 'value' => $request->getCsrfToken()],
                 ],
                 true,
