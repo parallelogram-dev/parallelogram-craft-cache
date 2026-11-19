@@ -15,7 +15,7 @@
   - anything else isn't cached
 - Included and excluded URI patterns, written as Blitz writes them.
 - A `p-cache-bypass` cookie, set on login and cleared on logout, which skips the cache.
-- The `p-cache/nginx` command prints the include that serves cached pages without PHP. By default it sets `$cache_path` for a shared Craft include; `--standalone` prints its own `location /` instead.
+- The `p-cache/nginx` command prints the include that serves cached pages without PHP. By default it sets `$cache_path` for a shared Craft include; `--standalone` prints its own `location /` instead. The `X-P-Cache` header for nginx hits needs the `--http` map once per server, and `add_header X-P-Cache $p_cache_hit;` once in the shared include (the standalone form adds it itself).
 - The `p-cache/deploy` command purges everything when the build stamp changes.
 - Turning caching off, disabling the plugin or uninstalling it deletes the cache.
 - Purged pages are warmed again after a change. Their URLs wait on a list, and one delayed refresh job warms each burst of purges.

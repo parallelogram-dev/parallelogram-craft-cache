@@ -92,7 +92,7 @@ For a site without a shared include, print a standalone version with its own `lo
 php craft p-cache/nginx --standalone
 ```
 
-Both forms add an `X-P-Cache: hit (nginx)` header to pages nginx sends from the cache. nginx only knows which file `try_files` chose once it's sending the response, so the header's value comes from a `map` in the `http` block. Print it with:
+Pages nginx sends from the cache can carry an `X-P-Cache: hit (nginx)` header. nginx only knows which file `try_files` chose once it's sending the response, so the header's value comes from a `map` in the `http` block. Print it with:
 
 ```bash
 php craft p-cache/nginx --http
@@ -106,7 +106,14 @@ map $uri $p_cache_hit {
 }
 ```
 
-Install it once per server, outside every `server {}` block (for example as `/etc/nginx/conf.d/p-cache.conf`), however many sites use it. Defining the map twice is an error, and without it the site include fails `nginx -t` with an unknown `$p_cache_hit` variable. Sites with different cache folders need one line each in the same map. The `add_header` sits at server level, so a `location` that serves cached pages must not have `add_header` lines of its own, or nginx drops the server-level ones there.
+Install it once per server, outside every `server {}` block (for example as `/etc/nginx/conf.d/p-cache.conf`), however many sites use it. Defining the map twice is an error. Sites with different cache folders need one line each in the same map.
+
+Then add the header once, where it applies to every site:
+
+- **Shared include:** put `add_header X-P-Cache $p_cache_hit;` at server level in the shared include (e.g. `craftcms.conf`). Sites that don't use Parallelogram Cache get an empty value, so nginx sends no header for them. The generated site include doesn't add it, so there's only ever one.
+- **Standalone:** the generated include adds it itself, before its `location /`.
+
+Either way the `add_header` sits at server level, so a `location` that serves cached pages must not have `add_header` lines of its own, or nginx drops the server-level ones there. Without the map, any include that names `$p_cache_hit` fails `nginx -t` with an unknown variable.
 
 nginx serves a cached page only when all of these are true:
 
