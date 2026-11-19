@@ -12,6 +12,8 @@ use parallelogram\cache\capture\UriPattern;
 use parallelogram\cache\capture\UriRules;
 use parallelogram\cache\craft\Capture;
 use parallelogram\cache\craft\PageRequests;
+use parallelogram\cache\dynamic\CsrfTokenScan;
+use parallelogram\cache\dynamic\PageWarnings;
 use parallelogram\cache\store\Stamp;
 use parallelogram\cache\test\TestAsset\Fake\InMemoryPageFiles;
 use parallelogram\cache\test\TestAsset\Fake\InMemoryPageIndex;
@@ -120,7 +122,13 @@ final class PageRequestsTest extends TestCase
     protected function setUp(): void
     {
         $this->files   = new InMemoryPageFiles();
-        $this->capture = new Capture(new InMemoryTagCollector(), $this->files, new InMemoryPageIndex(), new Stamp('7'));
+        $this->capture = new Capture(
+            new InMemoryTagCollector(),
+            $this->files,
+            new InMemoryPageIndex(),
+            new Stamp('7'),
+            new PageWarnings(new CsrfTokenScan('CRAFT_CSRF_TOKEN'), static function (string $_message): void {}),
+        );
     }
 
     private function requests(): PageRequests

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace parallelogram\cache\craft;
 
 use parallelogram\cache\capture\PlannedPage;
+use parallelogram\cache\dynamic\PageWarnings;
 use parallelogram\cache\index\CachedPage;
 use parallelogram\cache\index\PageIndexInterface;
 use parallelogram\cache\store\PageFilesInterface;
@@ -38,6 +39,7 @@ final class Capture
         private readonly PageFilesInterface $files,
         private readonly PageIndexInterface $index,
         private readonly Stamp $stamp,
+        private readonly PageWarnings $warnings,
     ) {}
 
     private static function isHtml(Response $response): bool
@@ -78,6 +80,7 @@ final class Capture
             return false;
         }
 
+        $this->warnings->check($page->url, $html);
         $this->files->write($page->path, $html . $this->stamp->mark());
         $this->index->record(new CachedPage($page->path, $page->url, $this->siteId), $tags);
 

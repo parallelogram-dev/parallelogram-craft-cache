@@ -46,6 +46,7 @@ final class Services
             self::files($settings),
             self::index(),
             self::stamp($settings),
+            DynamicServices::warnings(),
         );
     }
 

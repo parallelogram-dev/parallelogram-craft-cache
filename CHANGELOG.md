@@ -21,6 +21,10 @@
 - The `p-cache/warm` command warms every URL registered providers list (such as Parallelogram SEO's sitemap), or each site's live entries and categories. It takes `--site`, `--limit` and `--queue`. Utilities → Parallelogram Cache queues the same warm.
 - `p-cache/deploy` queues a warm after purging, unless given `--no-warm`.
 - Settings for warming: `refreshPurged`, `refreshDelay`, `warmBatchSize`, `warmTimeout` and `phpBinary`.
+- The `/p-cache/dynamic` endpoint returns the visitor's CSRF token and registered fragments as JSON, never cached.
+- `EVENT_REGISTER_FRAGMENTS` registers fragments as plain values, HTML from a callable, or a site template.
+- `pCache.csrfInput()`, `pCache.fragment()` and `pCache.dynamicScript()` place per-visitor content on cached pages and fill it without ParallelogramJS.
+- A page about to be cached with a real CSRF token in it is still cached, and logs a warning naming its URL.
 
 ### Fixed
 

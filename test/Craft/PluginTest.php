@@ -9,15 +9,19 @@ use craft\base\PluginInterface;
 use craft\controllers\PluginsController;
 use craft\events\PluginEvent;
 use craft\events\RegisterComponentTypesEvent;
+use craft\events\RegisterUrlRulesEvent;
 use craft\services\Plugins;
 use craft\services\Utilities;
 use craft\web\Response;
 use craft\web\TemplateResponseBehavior;
+use craft\web\UrlManager;
 use craft\web\View;
 use Override;
 use parallelogram\cache\craft\DbPageIndex;
 use parallelogram\cache\craft\Services;
+use parallelogram\cache\dynamic\Fragment;
 use parallelogram\cache\events\PagesPurgedEvent;
+use parallelogram\cache\events\RegisterFragmentsEvent;
 use parallelogram\cache\index\CachedPage;
 use parallelogram\cache\Plugin;
 use parallelogram\cache\support\Row;
@@ -72,9 +76,6 @@ final class PluginTest extends TestCase
         return $response;
     }
 
-    /**
-     * @throws Throwable
-     */
     #[Test]
     public function addsItsUtility(): void
     {
@@ -89,11 +90,41 @@ final class PluginTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function addsTheDynamicEndpointToEverySitesRoutes(): void
+    {
+        $event = new RegisterUrlRulesEvent();
+        Event::trigger(UrlManager::class, UrlManager::EVENT_REGISTER_SITE_URL_RULES, $event);
+
+        static::assertSame('p-cache/dynamic/index', $event->rules['p-cache/dynamic'] ?? null);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function announcesNothingWhenNoPageCarriedTheTags(): void
     {
         self::invalidate(['p::nav:nothing']);
 
         static::assertSame([], $this->purged);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function collectsTheFragmentsModulesRegister(): void
+    {
+        $count   = Fragment::value(static fn(): int => 1);
+        $handler = static function (RegisterFragmentsEvent $event) use ($count): void {
+            $event->fragments['count'] = $count;
+        };
+        Event::on(Plugin::class, Plugin::EVENT_REGISTER_FRAGMENTS, $handler);
+
+        $fragment = $this->plugin()->fragments()->get('count');
+        Event::off(Plugin::class, Plugin::EVENT_REGISTER_FRAGMENTS, $handler);
+
+        static::assertSame($count, $fragment);
     }
 
     /**

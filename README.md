@@ -125,6 +125,130 @@ A page is warmed for the scheme and host in its URL: a purged page for the one i
 
 Renders use the command-line PHP that runs the queue. When the queue runs inside the web server (Craft's automatic queue runner, under PHP-FPM), they fall back to `php` on the `PATH`; set **PHP binary** if that's the wrong one. A page that takes longer than **Render timeout** is stopped and reported. Failures are logged as warnings and don't stop the rest.
 
+## Per-visitor content
+
+A cached page is the same for everyone, so anything that differs per visitor (a form's CSRF token, an enquiry count, a cart summary) is left as a placeholder and filled in after the page loads, from `/p-cache/dynamic`. That endpoint is never cached by the plugin, browsers or proxies.
+
+### Forms
+
+Use `pCache.csrfInput()` instead of `csrfInput()` in forms on cached pages:
+
+```twig
+<form method="post">
+    {{ pCache.csrfInput() }}
+    {{ actionInput('contact-form/send') }}
+    ...
+</form>
+```
+
+It writes the CSRF field with an empty value, filled with the visitor's own token once the page loads. Craft's `csrfInput()` would bake one visitor's token into the cached page, and forms would then fail for everyone else. When a page is about to be cached with a real token in it (a form field named after `csrfTokenName` with a value, or a `csrf-token` meta tag with content), the plugin still caches it but logs a warning naming the URL.
+
+A `<meta name="csrf-token" content="" data-dynamic-fill="csrf" data-dynamic-fill-endpoint="/p-cache/dynamic">` tag is filled the same way, for scripts that read the token from there.
+
+### Fragments
+
+Modules and plugins register named fragments:
+
+```php
+use parallelogram\cache\dynamic\Fragment;
+use parallelogram\cache\events\RegisterFragmentsEvent;
+use parallelogram\cache\Plugin;
+use yii\base\Event;
+
+Event::on(Plugin::class, Plugin::EVENT_REGISTER_FRAGMENTS, static function (RegisterFragmentsEvent $event): void {
+    // A plain value, shown as text: the number of items on the visitor's enquiry list.
+    $event->fragments['enquiryCount'] = Fragment::value(
+        static fn(): int => count(EnquiryList::forCurrentVisitor()->items),
+    );
+
+    // HTML from a site template, rendered for the visitor.
+    $event->fragments['enquirySummary'] = Fragment::template('_partials/enquiry-summary');
+
+    // HTML from a callable.
+    $event->fragments['greeting'] = Fragment::html(
+        static fn(): string => Craft::$app->getUser()->getIdentity() ? '<a href="/account">Your account</a>' : '',
+    );
+});
+```
+
+Names start with a letter, then letters, digits, `_` or `-`, up to 64 characters; `csrf` is reserved. Templates place them with a fallback that shows until the fragment arrives, and stays if it can't:
+
+```twig
+<a href="/enquiry">Enquiry ({{ pCache.fragment('enquiryCount', '0') }})</a>
+{{ pCache.fragment('enquirySummary', '', 'div') }}
+```
+
+`fragment(name, fallback = '', tag = 'span')` writes a `<span>` or `<div>`. A fragment that throws or returns the wrong kind of thing is left out of the response and logged, and the others still arrive.
+
+### Filling placeholders without ParallelogramJS
+
+Add the script once per page, before `</body>`:
+
+```twig
+{{ pCache.dynamicScript() }}
+{# or, with a Content Security Policy: #}
+{{ pCache.dynamicScript(nonce) }}
+```
+
+When the page has placeholders it makes one request to the endpoint, fills them, sets each one's `data-dynamic-fill-status` to `filled` or `error`, and dispatches `p-cache:dynamic` on `document` with the response as `detail`, or `p-cache:dynamic-error` with `{ error }` if the request failed. A page cached with a nonce keeps that nonce, so a policy that changes it per request won't allow the script on cached pages; use a hash or `'self'` with an external copy instead.
+
+### The endpoint
+
+`GET {site base URL}/p-cache/dynamic?fragments=a,b&csrf=1`
+
+- `fragments`: names, comma-separated (or `fragments[]=a&fragments[]=b`). Unknown and badly formed names are ignored, duplicates are dropped, and at most 20 are answered.
+- `csrf=1`: also return the visitor's CSRF token. Leave it out on pages without forms; asking for a token sets Craft's CSRF cookie.
+
+Response (`application/json`, `Cache-Control: no-store`, `X-Robots-Tag: noindex`):
+
+```json
+{
+    "fragments": {
+        "enquiryCount": { "value": 3 },
+        "enquirySummary": { "html": "<ul>…</ul>" }
+    },
+    "csrf": { "name": "CRAFT_CSRF_TOKEN", "value": "…" }
+}
+```
+
+`csrf` is only present when asked for, and is `null` when CSRF protection is off. Each fragment is `{ "html": string }` (set as the placeholder's HTML) or `{ "value": string|number|boolean|null }` (set as its text; `null` empties it).
+
+### Contract for a ParallelogramJS component
+
+A future ParallelogramJS `DynamicFill` component should match the fallback script, so templates don't change when a site switches. Following ParallelogramJS's component contracts:
+
+| | |
+|---|---|
+| Name | `DynamicFill` |
+| Kind | `enhancement` |
+| Selector | `data-dynamic-fill` |
+| Module | `components/DynamicFill` |
+
+Attributes, all on the placeholder element:
+
+| Attribute | Type | Description |
+|---|---|---|
+| `data-dynamic-fill` | string, required | The fragment's name, or `csrf` for a CSRF field (`<input>`) or meta tag (`<meta>`). |
+| `data-dynamic-fill-endpoint` | string | The endpoint's path for the page's site, written by the plugin. Defaults to `/p-cache/dynamic`. |
+| `data-dynamic-fill-status` | enum, read-only | `pending` (as written), then `filled` or `error`. |
+
+Behaviour:
+
+1. Collect every `[data-dynamic-fill]` element on the page (including ones added later, as ParallelogramJS mounts them) and make **one** request per page and endpoint: `fragments` with the unique non-`csrf` names joined by commas, plus `csrf=1` if any element is `csrf`. Send `credentials: 'same-origin'` and `Accept: application/json`.
+2. For `csrf` elements: set an `<input>`'s `value`, or a `<meta>`'s `content`, to `csrf.value`. Mark `error` when `csrf` is `null` or missing.
+3. For fragments: set `innerHTML` from `html`, or `textContent` from `value` (`null` empties it). Mark `error` when the name is missing from the response.
+4. On a failed request, mark every element `error` and keep its fallback.
+5. Do nothing when the page has no `[data-dynamic-fill]` elements, and don't run alongside `pCache.dynamicScript()` (it sets `window.pCacheDynamic`; the component should set the same flag).
+
+Events, dispatched with ParallelogramJS's `_dispatch` on each element (`channel: 'both'`):
+
+| Event | Detail | When |
+|---|---|---|
+| `dynamic-fill:filled` | `{ name: string }` | The element was filled. |
+| `dynamic-fill:error` | `{ name: string; error: unknown }` | The element couldn't be filled. |
+
+and once per page on `document`, as the fallback script does: `p-cache:dynamic` with the whole response as `detail`, or `p-cache:dynamic-error` with `{ error }`.
+
 ## Turning it off
 
 Turning **Cache pages** off in the settings deletes every cached page. Disabling or uninstalling the plugin does the same. When Blitz is installed alongside it for a comparison, turn Blitz's caching off and remove its nginx rules first.

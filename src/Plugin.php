@@ -9,21 +9,29 @@ use craft\base\Plugin as BasePlugin;
 use craft\errors\SiteNotFoundException;
 use craft\events\PluginEvent;
 use craft\events\RegisterComponentTypesEvent;
+use craft\events\RegisterUrlRulesEvent;
 use craft\services\Plugins;
 use craft\services\Utilities;
 use craft\web\Request;
 use craft\web\Response as WebResponse;
+use craft\web\UrlManager;
 use craft\web\View;
+use InvalidArgumentException;
 use Override;
 use parallelogram\cache\craft\BypassCookie;
+use parallelogram\cache\craft\DynamicServices;
 use parallelogram\cache\craft\PageRequests;
 use parallelogram\cache\craft\Purges;
 use parallelogram\cache\craft\Refreshes;
 use parallelogram\cache\craft\Services;
+use parallelogram\cache\dynamic\FragmentRegistry;
 use parallelogram\cache\events\PagesPurgedEvent;
+use parallelogram\cache\events\RegisterFragmentsEvent;
 use parallelogram\cache\models\Settings;
 use parallelogram\cache\purge\Purger;
 use parallelogram\cache\store\StorageException;
+use parallelogram\cache\twig\PCacheExtension;
+use parallelogram\cache\twig\PCacheVariable;
 use parallelogram\cache\utilities\WarmUtility;
 use parallelogram\craftkit\craft\InvalidationEvents;
 use Random\RandomException;
@@ -53,6 +61,12 @@ final class Plugin extends BasePlugin
      */
     public const string EVENT_AFTER_PURGE = 'afterPurge';
 
+    /**
+     * Fired with a {@see RegisterFragmentsEvent} when the dynamic endpoint
+     * needs the fragments it can fill.
+     */
+    public const string EVENT_REGISTER_FRAGMENTS = 'registerFragments';
+
     public bool $hasCpSettings = true;
 
     public string $schemaVersion = '0.1.0';
@@ -80,6 +94,19 @@ final class Plugin extends BasePlugin
         if (! $this->getSettings()->enabled) {
             Services::purger($this->getSettings())->all();
         }
+    }
+
+    /**
+     * The fragments modules and plugins registered for the dynamic endpoint.
+     *
+     * @throws InvalidArgumentException When a registered name breaks the rules.
+     */
+    public function fragments(): FragmentRegistry
+    {
+        $event = new RegisterFragmentsEvent();
+        $this->trigger(self::EVENT_REGISTER_FRAGMENTS, $event);
+
+        return FragmentRegistry::of($event->fragments);
     }
 
     /**
@@ -144,6 +171,18 @@ final class Plugin extends BasePlugin
             ))->purge(...),
         );
         Event::on(self::class, self::EVENT_AFTER_PURGE, Refreshes::afterPurge(...));
+        Event::on(
+            UrlManager::class,
+            UrlManager::EVENT_REGISTER_SITE_URL_RULES,
+            static function (RegisterUrlRulesEvent $event): void {
+                $event->rules[DynamicServices::ROUTE] = 'p-cache/dynamic/index';
+            },
+        );
+        self::view()
+            ->registerTwigExtension(new PCacheExtension(new PCacheVariable(
+                DynamicServices::markup(...),
+                DynamicServices::csrfParam(...),
+            )));
         Event::on(
             Utilities::class,
             Utilities::EVENT_REGISTER_UTILITIES,

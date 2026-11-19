@@ -7,6 +7,8 @@ namespace parallelogram\cache\test\Craft;
 use Override;
 use parallelogram\cache\capture\PlannedPage;
 use parallelogram\cache\craft\Capture;
+use parallelogram\cache\dynamic\CsrfTokenScan;
+use parallelogram\cache\dynamic\PageWarnings;
 use parallelogram\cache\index\CachedPage;
 use parallelogram\cache\store\Stamp;
 use parallelogram\cache\test\TestAsset\Fake\InMemoryPageFiles;
@@ -19,6 +21,9 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 use yii\web\Response;
+
+use function count;
+use function str_contains;
 
 /**
  * @internal
@@ -33,6 +38,11 @@ final class CaptureTest extends TestCase
     private InMemoryPageFiles $files;
 
     private InMemoryPageIndex $index;
+
+    /**
+     * @var list<string>
+     */
+    private array $warnings = [];
 
     /**
      * @return array<string, array{int, string, ?string}>
@@ -100,6 +110,27 @@ final class CaptureTest extends TestCase
     /**
      * @throws Throwable
      */
+    #[Test]
+    public function storesAPageWithARealCsrfTokenButWarnsAboutIt(): void
+    {
+        $capture = $this->capture();
+        $capture->begin(new PlannedPage('https/a/contact/index.html', 'https://a/contact'), siteId: 1);
+
+        $stored = $capture->finish(self::response(
+            200,
+            type: 'text/html',
+            content: '<form><input type="hidden" name="CRAFT_CSRF_TOKEN" value="abc123"></form>',
+        ));
+
+        static::assertSame(
+            [true, 1, true],
+            [$stored, count($this->warnings), str_contains($this->warnings[0] ?? '', 'https://a/contact')],
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
     #[DataProvider('provideUncachableResponses')]
     #[Test]
     public function storesNothingButStillStopsCollecting(int $status, string $type, ?string $content): void
@@ -123,10 +154,19 @@ final class CaptureTest extends TestCase
         $this->collector = new InMemoryTagCollector();
         $this->files     = new InMemoryPageFiles();
         $this->index     = new InMemoryPageIndex();
+        $this->warnings  = [];
     }
 
     private function capture(): Capture
     {
-        return new Capture($this->collector, $this->files, $this->index, new Stamp('7'));
+        return new Capture(
+            $this->collector,
+            $this->files,
+            $this->index,
+            new Stamp('7'),
+            new PageWarnings(new CsrfTokenScan('CRAFT_CSRF_TOKEN'), function (string $message): void {
+                $this->warnings[] = $message;
+            }),
+        );
     }
 }
