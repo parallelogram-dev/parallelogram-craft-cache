@@ -7,7 +7,10 @@ namespace parallelogram\cache\console\controllers;
 use craft\console\Controller;
 use craft\helpers\Queue;
 use Override;
+use parallelogram\cache\craft\EdgePurges;
+use parallelogram\cache\craft\EdgeServices;
 use parallelogram\cache\craft\Services;
+use parallelogram\cache\edge\EdgePurge;
 use parallelogram\cache\jobs\WarmJob;
 use parallelogram\cache\Plugin;
 use parallelogram\cache\store\StorageException;
@@ -17,7 +20,8 @@ use yii\console\ExitCode;
 
 /**
  * Purges every cached page when the build stamp has changed since the last
- * deploy, then queues warming them again. Run it as a deploy step.
+ * deploy (from Cloudflare too, while edge caching is on), then queues
+ * warming them again. Run it as a deploy step.
  *
  * @internal
  */
@@ -61,6 +65,11 @@ final class DeployController extends Controller
         }
 
         $this->stdout("Build {$stamp->value}: purged {$purged} cached page(s).\n");
+
+        if ($settings->edgeCaching) {
+            EdgePurges::queueSafely(EdgeServices::purges(), new EdgePurge([EdgeServices::tags($settings)->all()]));
+            $this->stdout("Queued purging every page from Cloudflare.\n");
+        }
 
         if (! $this->noWarm) {
             Queue::push(new WarmJob(['batchSize' => $settings->warmBatchSize]));

@@ -21,6 +21,9 @@ use Override;
 use parallelogram\cache\capture\CacheHeader;
 use parallelogram\cache\craft\BypassCookie;
 use parallelogram\cache\craft\DynamicServices;
+use parallelogram\cache\craft\EdgePurges;
+use parallelogram\cache\craft\EdgeResponses;
+use parallelogram\cache\craft\EdgeServices;
 use parallelogram\cache\craft\PageRequests;
 use parallelogram\cache\craft\Purges;
 use parallelogram\cache\craft\Refreshes;
@@ -117,7 +120,8 @@ final class Plugin extends BasePlugin
      * file exists for it, the app's catch-all route sends that file instead
      * of rendering; otherwise the rendered response is stored once it's
      * prepared. A visitor whose bypass cookie skips the cache is told so in
-     * the `X-P-Cache` header.
+     * the `X-P-Cache` header. With Cloudflare edge caching on, each site
+     * response then gets its edge headers ({@see EdgeResponses}).
      *
      * @return string|null The cached HTML that will be sent, if any.
      *
@@ -140,20 +144,14 @@ final class Plugin extends BasePlugin
         }
 
         $capture = Services::capture($settings);
+        $site    = Craft::$app->getSites()->getCurrentSite();
         $html    = (new PageRequests(
             Services::planner($settings),
             Services::files($settings),
             Services::stamp($settings),
             $capture,
             $settings->bypassCookie,
-        ))->start($request, Craft::$app->getSites()->getCurrentSite());
-
-        if (null !== $html) {
-            $this->servedPage     = $html;
-            Craft::$app->catchAll = ['p-cache/pages/serve'];
-
-            return $html;
-        }
+        ))->start($request, $site);
 
         if ($capture->isCapturing()) {
             Craft::$app->getResponse()->on(
@@ -163,7 +161,25 @@ final class Plugin extends BasePlugin
             );
         }
 
-        return null;
+        $edge = EdgeServices::responses($settings, $capture, $request, $site, $html);
+
+        if (null !== $edge) {
+            Craft::$app->getResponse()->on(
+                Response::EVENT_AFTER_PREPARE,
+                static function (Event $event) use ($edge): void {
+                    if ($event->sender instanceof Response) {
+                        $edge->prepare($event->sender);
+                    }
+                },
+            );
+        }
+
+        if (null !== $html) {
+            $this->servedPage     = $html;
+            Craft::$app->catchAll = ['p-cache/pages/serve'];
+        }
+
+        return $html;
     }
 
     #[Override]
@@ -174,13 +190,17 @@ final class Plugin extends BasePlugin
         InvalidationEvents::listen(
             (new Purges(
                 fn(): Purger => Services::purger($this->getSettings()),
-                /** @param list<string> $urls */
-                function (array $urls): void {
-                    $this->trigger(self::EVENT_AFTER_PURGE, new PagesPurgedEvent(['urls' => $urls]));
+                /**
+                 * @param list<string> $urls
+                 * @param list<string> $tags
+                 */
+                function (array $urls, array $tags): void {
+                    $this->trigger(self::EVENT_AFTER_PURGE, new PagesPurgedEvent(['urls' => $urls, 'tags' => $tags]));
                 },
             ))->purge(...),
         );
         Event::on(self::class, self::EVENT_AFTER_PURGE, Refreshes::afterPurge(...));
+        Event::on(self::class, self::EVENT_AFTER_PURGE, EdgePurges::afterPurge(...));
         Event::on(
             UrlManager::class,
             UrlManager::EVENT_REGISTER_SITE_URL_RULES,

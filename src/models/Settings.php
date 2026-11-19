@@ -27,6 +27,37 @@ final class Settings extends Model
      */
     public string $cacheFolder = 'cache/p-cache';
 
+    /**
+     * The `$ENV_VAR` holding the Cloudflare API token, such as
+     * `$CLOUDFLARE_API_TOKEN`. It needs the zone's Cache Purge and Zone Read
+     * permissions.
+     */
+    public string $cloudflareApiToken = '';
+
+    /**
+     * The Cloudflare zone ID, or the `$ENV_VAR` holding it, such as
+     * `$CLOUDFLARE_ZONE_ID`.
+     */
+    public string $cloudflareZoneId = '';
+
+    /**
+     * Whether Cloudflare may keep cached pages at the edge, purged by tag.
+     */
+    public bool $edgeCaching = false;
+
+    /**
+     * Seconds Cloudflare may keep a page before asking for it again
+     * (`s-maxage`). Purges remove pages sooner; this bounds how stale a page
+     * can get if a purge fails.
+     */
+    public int $edgeMaxAge = 300;
+
+    /**
+     * Starts every edge cache tag. Give each install that shares a
+     * Cloudflare zone its own, so one can't purge another's pages.
+     */
+    public string $edgeTagPrefix = 'pc';
+
     public bool $enabled = true;
 
     /**
@@ -144,9 +175,19 @@ final class Settings extends Model
     protected function defineRules(): array
     {
         return [
-            [['cacheFolder', 'bypassCookie', 'stampVariable', 'phpBinary'], 'trim'],
+            [
+                ['cacheFolder', 'bypassCookie', 'stampVariable', 'phpBinary', 'cloudflareZoneId', 'cloudflareApiToken'],
+                'trim',
+            ],
             [['cacheFolder', 'bypassCookie'], 'required'],
-            [['enabled', 'refreshPurged'], 'boolean'],
+            [['enabled', 'refreshPurged', 'edgeCaching'], 'boolean'],
+            [['edgeMaxAge'], 'integer', 'min' => 1],
+            [['edgeTagPrefix'], 'match', 'pattern' => '/^[a-z0-9]{1,16}$/'],
+            [
+                ['cloudflareZoneId', 'cloudflareApiToken'],
+                'required',
+                'when' => static fn(self $settings): bool => $settings->edgeCaching,
+            ],
             [['refreshDelay'], 'integer', 'min' => 0],
             [['warmBatchSize', 'warmTimeout'], 'integer', 'min' => 1],
             [['maxAge'], 'integer', 'min' => 1],

@@ -322,6 +322,30 @@ final class PluginTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function sendsEdgeHeadersWithTheRenderedPageWhileEdgeCachingIsOn(): void
+    {
+        $this->plugin()->setSettings(['edgeCaching' => true]);
+        $this->plugin()->handle(self::stubRequest('about'));
+        $response = self::webResponse(Craft::$app->getResponse());
+        $response->setStatusCode(200);
+        $response->getHeaders()->set('Content-Type', value: 'text/html; charset=UTF-8');
+        $response->content = '<p>About</p>';
+        $response->trigger(Response::EVENT_AFTER_PREPARE, new Event(['sender' => Craft::$app->getView()]));
+        $response->trigger(Response::EVENT_AFTER_PREPARE, new Event(['sender' => $response]));
+
+        static::assertSame(
+            ['public, max-age=0, s-maxage=300', true],
+            [
+                $response->getHeaders()->get('Cache-Control'),
+                str_contains((string) $response->getHeaders()->get('Cache-Tag'), 'pc-site-'),
+            ],
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function setsAndClearsTheBypassCookieOnLoginAndLogout(): void
     {
         $response = Craft::$app->getResponse();

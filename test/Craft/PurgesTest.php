@@ -36,6 +36,11 @@ final class PurgesTest extends TestCase
     private array $purged = [];
 
     /**
+     * @var list<list<string>>
+     */
+    private array $purgedBy = [];
+
+    /**
      * @throws Throwable
      */
     #[Test]
@@ -67,7 +72,7 @@ final class PurgesTest extends TestCase
     {
         $this->purges(new Purger($this->index, new InMemoryPageFiles()))->purge(['element::1']);
 
-        static::assertSame([['https://a/']], $this->purged);
+        static::assertSame([[['https://a/']], [['element::1']]], [$this->purged, $this->purgedBy]);
     }
 
     #[Override]
@@ -81,8 +86,13 @@ final class PurgesTest extends TestCase
     {
         return new Purges(
             static fn(): Purger => $purger,
-            function (array $urls): void {
-                $this->purged[] = $urls;
+            /**
+             * @param list<string> $urls
+             * @param list<string> $tags
+             */
+            function (array $urls, array $tags): void {
+                $this->purged[]   = $urls;
+                $this->purgedBy[] = $tags;
             },
         );
     }

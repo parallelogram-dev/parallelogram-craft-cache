@@ -7,6 +7,7 @@ namespace parallelogram\cache\test\Trait;
 use Craft;
 use craft\web\Response;
 use FilesystemIterator;
+use parallelogram\cache\craft\EdgePurges;
 use parallelogram\cache\craft\Refreshes;
 use parallelogram\cache\Plugin;
 use RecursiveDirectoryIterator;
@@ -82,6 +83,7 @@ trait UsesCraftAppTrait
     {
         $this->craftTransaction = Craft::$app->getDb()->beginTransaction();
         Craft::$app->getCache()?->delete(Refreshes::FLAG);
+        Craft::$app->getCache()?->delete(EdgePurges::FLAG);
         $this->originalSettings = $this->plugin()->getSettings()->toArray();
         $this->originalWebRoot  = Craft::getAlias('@webroot');
         $this->webRoot          = sys_get_temp_dir() . '/p-cache-web-' . bin2hex(random_bytes(6));
@@ -95,6 +97,7 @@ trait UsesCraftAppTrait
     {
         $this->craftTransaction?->rollBack();
         Craft::$app->getCache()?->delete(Refreshes::FLAG);
+        Craft::$app->getCache()?->delete(EdgePurges::FLAG);
         $this->plugin()->setSettings($this->originalSettings);
         $this->plugin()->takeServedPage();
         Craft::setAlias('@webroot', $this->originalWebRoot);

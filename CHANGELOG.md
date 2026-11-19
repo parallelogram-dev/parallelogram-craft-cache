@@ -28,6 +28,14 @@
 - The `p-cache/sweep` command, for cron: purges entries that went live or expired since the last run, deletes pages older than `maxAge` (and warms them again), and at most hourly removes orphaned index rows, stray files and stale temporary files.
 - An `X-P-Cache` response header: `hit (nginx)`, `hit (php)`, `miss` or `bypass`.
 - `p-cache/nginx --http` prints the `map` for nginx's `http` block that sets `X-P-Cache: hit (nginx)`, and both includes add the header.
+- Optional Cloudflare edge caching, off by default:
+  - cached pages are sent with `Cache-Control: public, max-age=0, s-maxage={edgeMaxAge}` and a `Cache-Tag` of short hashed tags, plus the install's and site's tags; every other HTML response is `private, no-store`
+  - with it on, the nginx include sends every page to PHP, which serves cached pages with their tags
+  - purges queue their edge tags and URLs, and one delayed `EdgePurgeJob` sends them to Cloudflare's purge API, 100 at a time, retrying when rate limited
+  - `p-cache/deploy` purges the install's `all` tag from Cloudflare too
+  - settings `edgeCaching`, `cloudflareZoneId`, `cloudflareApiToken`, `edgeMaxAge` and `edgeTagPrefix`
+  - a Cloudflare check on the diagnostics page
+- `PagesPurgedEvent` carries the invalidated `tags` as well as the `urls`.
 - Utilities → Cache diagnostics, for admins: cache folder, build stamp, cached pages per site, pages past the max age, the sweep's last run, purged pages waiting for the queue, pages without element tags, and a live serving check over HTTP, plus the nginx include and map to copy.
 
 ### Fixed

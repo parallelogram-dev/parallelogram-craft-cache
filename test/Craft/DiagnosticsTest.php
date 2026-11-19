@@ -19,6 +19,7 @@ use parallelogram\cache\diagnostics\Check;
 use parallelogram\cache\diagnostics\CheckStatus;
 use parallelogram\cache\diagnostics\ProbeResponse;
 use parallelogram\cache\index\CachedPage;
+use parallelogram\cache\test\TestAsset\Fake\RecordingEdgeApi;
 use parallelogram\cache\test\TestAsset\Fake\ScriptedProbe;
 use parallelogram\cache\test\Trait\UsesCraftAppTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -120,6 +121,7 @@ final class DiagnosticsTest extends TestCase
                     'Re-warming'                 => 'ok',
                     'Pages without element tags' => 'ok',
                     'Serving'                    => 'info',
+                    'Cloudflare'                 => 'info',
                 ],
                 [],
             ],
@@ -166,11 +168,37 @@ final class DiagnosticsTest extends TestCase
                     'Re-warming'                 => 'warning',
                     'Pages without element tags' => 'warning',
                     'Serving'                    => 'ok',
+                    'Cloudflare'                 => 'info',
                 ],
                 ['https://a/feed'],
                 ['https://a/old', 'https://a/old'],
             ],
             [self::statuses($checks), self::find($checks, title: 'Pages without element tags')->details, $probe->urls],
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function reportsWhetherCloudflareCanBeReached(): void
+    {
+        $this->plugin()->setSettings(['edgeCaching' => true]);
+
+        static::assertSame(
+            [CheckStatus::Ok, CheckStatus::Error, CheckStatus::Error],
+            [
+                self::find(
+                    $this->diagnostics(new ScriptedProbe(), new RecordingEdgeApi())->checks(),
+                    title: 'Cloudflare',
+                )
+                    ->status,
+                self::find(
+                    $this->diagnostics(new ScriptedProbe(), new RecordingEdgeApi('Invalid token'))->checks(),
+                    title: 'Cloudflare',
+                )->status,
+                self::find($this->diagnostics(new ScriptedProbe())->checks(), title: 'Cloudflare')->status,
+            ],
         );
     }
 
@@ -212,9 +240,9 @@ final class DiagnosticsTest extends TestCase
     /**
      * @throws Exception
      */
-    private function diagnostics(ScriptedProbe $probe): Diagnostics
+    private function diagnostics(ScriptedProbe $probe, ?RecordingEdgeApi $edge = null): Diagnostics
     {
-        return new Diagnostics($this->plugin()->getSettings(), $probe, new DateTimeImmutable());
+        return new Diagnostics($this->plugin()->getSettings(), $probe, new DateTimeImmutable(), $edge);
     }
 
     /**

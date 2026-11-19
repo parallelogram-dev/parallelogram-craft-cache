@@ -8,13 +8,14 @@ use craft\db\Migration;
 use craft\db\Table;
 use Override;
 use parallelogram\cache\craft\DbPageIndex;
+use parallelogram\cache\craft\DbPendingPurges;
 use parallelogram\cache\craft\DbPendingUrls;
 use parallelogram\cache\craft\DbSweepState;
 
 /**
  * Creates the page index (one row per cached page, and the tags each page
- * used), the list of URLs waiting to be warmed again, and the times the
- * sweep last ran. Uninstalling drops them. Each table is created only when
+ * used), the list of URLs waiting to be warmed again, the times the sweep
+ * last ran, and the tags and URLs waiting to be purged from Cloudflare. Uninstalling drops them. Each table is created only when
  * it's missing.
  *
  * @internal
@@ -24,6 +25,7 @@ final class Install extends Migration
     #[Override]
     public function safeDown(): bool
     {
+        $this->dropTableIfExists(DbPendingPurges::TABLE);
         $this->dropTableIfExists(DbSweepState::TABLE);
         $this->dropTableIfExists(DbPendingUrls::TABLE);
         $this->dropTableIfExists(DbPageIndex::TAGS);
@@ -55,6 +57,18 @@ final class Install extends Migration
                 'at'   => $this->dateTime()->notNull(),
                 'PRIMARY KEY([[name]])',
             ]);
+        }
+
+        if (! $this->db->tableExists(DbPendingPurges::TABLE)) {
+            $this->createTable(DbPendingPurges::TABLE, [
+                'id'          => $this->primaryKey(),
+                'hash'        => $this->char(40)->notNull(),
+                'kind'        => $this->string(3)->notNull(),
+                'value'       => $this->text()->notNull(),
+                'dateCreated' => $this->dateTime()->notNull(),
+            ]);
+            $this->createIndex(null, DbPendingPurges::TABLE, ['hash'], unique: true);
+            $this->createIndex(null, DbPendingPurges::TABLE, ['kind'], unique: false);
         }
 
         return true;

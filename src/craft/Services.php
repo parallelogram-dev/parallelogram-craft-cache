@@ -75,7 +75,12 @@ final class Services
 
     public static function nginx(Settings $settings): NginxInclude
     {
-        return new NginxInclude($settings->cacheFolder, $settings->ignoredParams, $settings->bypassCookie);
+        return new NginxInclude(
+            $settings->cacheFolder,
+            $settings->ignoredParams,
+            $settings->bypassCookie,
+            $settings->edgeCaching,
+        );
     }
 
     public static function planner(Settings $settings): PagePlanner

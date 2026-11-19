@@ -7,6 +7,7 @@ namespace parallelogram\cache\craft;
 use DateInterval;
 use DateTimeImmutable;
 use parallelogram\cache\diagnostics\Check;
+use parallelogram\cache\diagnostics\EdgeCheck;
 use parallelogram\cache\diagnostics\FolderCheck;
 use parallelogram\cache\diagnostics\FolderState;
 use parallelogram\cache\diagnostics\PagesCheck;
@@ -16,6 +17,7 @@ use parallelogram\cache\diagnostics\ServingProbeInterface;
 use parallelogram\cache\diagnostics\StampCheck;
 use parallelogram\cache\diagnostics\SweepCheck;
 use parallelogram\cache\diagnostics\UntaggedCheck;
+use parallelogram\cache\edge\EdgeApiInterface;
 use parallelogram\cache\models\Settings;
 use parallelogram\cache\sweep\Sweeper;
 use yii\base\Exception;
@@ -36,6 +38,7 @@ final readonly class Diagnostics
         private Settings $settings,
         private ServingProbeInterface $probe,
         private DateTimeImmutable $now,
+        private ?EdgeApiInterface $edge = null,
     ) {}
 
     /**
@@ -67,7 +70,17 @@ final readonly class Diagnostics
             $this->queue(),
             UntaggedCheck::of(...DiagnosticsQueries::untagged()),
             $this->serving(),
+            $this->edge(),
         ];
+    }
+
+    private function edge(): Check
+    {
+        if (! $this->settings->edgeCaching) {
+            return EdgeCheck::off();
+        }
+
+        return EdgeCheck::of(($this->edge ?? EdgeServices::api($this->settings))->problem());
     }
 
     private function folder(): Check

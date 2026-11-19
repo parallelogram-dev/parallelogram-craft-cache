@@ -6,6 +6,7 @@ namespace parallelogram\cache\test\Craft;
 
 use Craft;
 use parallelogram\cache\craft\DbPageIndex;
+use parallelogram\cache\craft\DbPendingPurges;
 use parallelogram\cache\craft\DbPendingUrls;
 use parallelogram\cache\craft\DbSweepState;
 use parallelogram\cache\migrations\Install;
@@ -37,6 +38,7 @@ final class InstallTest extends TestCase
                 && null !== $db->getTableSchema(DbPageIndex::TAGS, refresh: true)
                 && null !== $db->getTableSchema(DbPendingUrls::TABLE, refresh: true)
                 && null !== $db->getTableSchema(DbSweepState::TABLE, refresh: true)
+                && null !== $db->getTableSchema(DbPendingPurges::TABLE, refresh: true)
         );
     }
 

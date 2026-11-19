@@ -89,6 +89,22 @@ final class CaptureTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function remembersTheTagsOfThePageItStoredUntilTheNextBegins(): void
+    {
+        $capture = $this->capture();
+        $capture->begin(new PlannedPage('https/a/index.html', 'https://a/'), siteId: 2);
+        $this->collector->collect(['element::5']);
+        $capture->finish(self::response(200, type: 'text/html', content: '<p>Hi</p>'));
+        $stored = $capture->storedTags();
+        $capture->begin(new PlannedPage('https/a/b/index.html', 'https://a/b'), siteId: 2);
+
+        static::assertSame([['element::5'], null], [$stored, $capture->storedTags()]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function storesAnHtmlPageWithItsStampAndTags(): void
     {
         $capture = $this->capture();

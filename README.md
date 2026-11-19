@@ -308,9 +308,38 @@ Events, dispatched with ParallelogramJS's `_dispatch` on each element (`channel:
 
 and once per page on `document`, as the fallback script does: `p-cache:dynamic` with the whole response as `detail`, or `p-cache:dynamic-error` with `{ error }`.
 
+## Cloudflare edge caching
+
+Off by default. When it's on, Cloudflare can keep cached pages at the edge, and every purge reaches the edge too.
+
+**Headers.** A page that's cached (just stored, or sent from its file by PHP) gets:
+
+```
+Cache-Control: public, max-age=0, s-maxage=300
+Cache-Tag: pc-all,pc-site-1,pc-3f2a9c0d1e8b7a64,…
+```
+
+Browsers never keep it (`max-age=0`), so a purge reaches every visitor on their next request; Cloudflare may keep it for `s-maxage` seconds (`edgeMaxAge`). Every other HTML response, including every page for a visitor with the bypass cookie, gets `Cache-Control: private, no-store`. Responses that aren't HTML, such as images, keep their own headers.
+
+**Tags.** Each page carries `{prefix}-all`, `{prefix}-site-{id}`, and one tag per tag it used while rendering: `{prefix}-` and the first 16 hex characters of the tag's SHA-1. Craft's tags contain backslashes and can be long, while Cloudflare wants short printable ASCII without spaces and limits the `Cache-Tag` header to 16 KB ([purge by tags](https://developers.cloudflare.com/cache/how-to/purge-cache/purge-by-tags/)). Tags that don't fit are left off; the page's URL is purged as well, so it can't go stale. Cloudflare strips `Cache-Tag` before responses reach visitors. Give each install that shares a zone (staging and production, say) its own `edgeTagPrefix`.
+
+**nginx.** nginx can't read a page's tags, so with edge caching on, `p-cache/nginx` prints an include that sends every request to PHP, which answers cached pages from their files with their headers. Edge misses are rare (once per page, per Cloudflare location, per `s-maxage`), so this costs little. Regenerate the include whenever edge caching is turned on or off.
+
+**Purges.** After pages are purged from the cache folder, their edge tags and URLs wait in a table, and one delayed job (5 seconds) sends them to Cloudflare's purge API, 100 at a time. A save never waits on Cloudflare, and a burst of saves goes in as few requests as possible. A purge of everything becomes the `{prefix}-all` tag alone. A request that's rate limited or fails on Cloudflare's side is tried again up to three times, waiting as `Retry-After` asks; a job that still fails is retried by the queue, up to five attempts, and what wasn't purged stays waiting. `p-cache/deploy` purges `{prefix}-all` too. Until a failed purge goes through, Cloudflare serves the old page for at most `edgeMaxAge` seconds.
+
+Purging by tag, hostname and prefix is available on every Cloudflare plan, with up to 100 items a request. The Free plan allows 5 such requests a minute (a burst of 25); Pro, 5 a second; Business, 10 a second. Purging by URL takes up to 100 URLs a request on all plans but Enterprise ([purge cache limits](https://developers.cloudflare.com/cache/how-to/purge-cache/)).
+
+**Setting it up.**
+
+1. Create an API token with the zone's **Cache Purge** and **Zone Read** permissions.
+2. Put it and the zone ID in `.env`, e.g. `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID`, and set the settings to `$CLOUDFLARE_API_TOKEN` and `$CLOUDFLARE_ZONE_ID`. Keep the token itself out of project config.
+3. In Cloudflare, add a Cache Rule for the site's HTML with **Eligible for cache**, respecting origin `Cache-Control` (Cloudflare doesn't cache HTML by default).
+4. Turn on **Cloudflare edge caching**, then regenerate and reload the nginx include.
+5. Check **Utilities → Cache diagnostics**: the Cloudflare check confirms the token can read the zone.
+
 ## Turning it off
 
-Turning **Cache pages** off in the settings deletes every cached page. Disabling or uninstalling the plugin does the same. When Blitz is installed alongside it for a comparison, turn Blitz's caching off and remove its nginx rules first.
+Turning **Cache pages** off in the settings deletes every cached page. Disabling or uninstalling the plugin does the same. Pages already at Cloudflare's edge aren't purged then; they expire within `edgeMaxAge` seconds. When Blitz is installed alongside it for a comparison, turn Blitz's caching off and remove its nginx rules first.
 
 ## Settings
 
@@ -332,6 +361,11 @@ All settings deploy with project config, or can be set in `config/p-cache.php`:
 | `warmBatchSize` | `25` | Pages each warming job renders. |
 | `warmTimeout` | `60` | Seconds a page may take to render while warming. |
 | `phpBinary` | `''` | The PHP command-line binary for warming renders. Empty uses the running one, or `php` on the `PATH` under PHP-FPM. |
+| `edgeCaching` | `false` | Let Cloudflare keep cached pages at the edge, purged by tag. |
+| `cloudflareZoneId` | `''` | The zone ID, or `$CLOUDFLARE_ZONE_ID`. |
+| `cloudflareApiToken` | `''` | `$CLOUDFLARE_API_TOKEN`: a token with Cache Purge and Zone Read. |
+| `edgeMaxAge` | `300` | Seconds Cloudflare may keep a page (`s-maxage`). |
+| `edgeTagPrefix` | `pc` | Starts every edge tag; lowercase letters and digits, up to 16. |
 
 URI patterns work as in Blitz, so they import unchanged:
 

@@ -136,3 +136,49 @@
     errors: settings.getErrors('phpBinary'),
     code: true,
 }) }}
+
+<hr>
+
+{{ forms.lightswitchField({
+    label: 'Cloudflare edge caching'|t('p-cache'),
+    instructions: 'Let Cloudflare keep cached pages at the edge, tagged so changes purge them there too. Cloudflare must be set to cache HTML (a Cache Rule with “Eligible for cache” that respects origin headers). Regenerate the nginx include after turning this on or off.'|t('p-cache'),
+    name: 'edgeCaching',
+    on: settings.edgeCaching,
+}) }}
+
+{{ forms.textField({
+    label: 'Cloudflare zone ID'|t('p-cache'),
+    instructions: 'The zone ID, or an environment variable holding it, such as $CLOUDFLARE_ZONE_ID.'|t('p-cache'),
+    name: 'cloudflareZoneId',
+    value: settings.cloudflareZoneId,
+    errors: settings.getErrors('cloudflareZoneId'),
+    code: true,
+}) }}
+
+{{ forms.textField({
+    label: 'Cloudflare API token'|t('p-cache'),
+    instructions: 'An environment variable holding a token with the zone’s Cache Purge and Zone Read permissions, such as $CLOUDFLARE_API_TOKEN. Keep the token itself out of project config.'|t('p-cache'),
+    name: 'cloudflareApiToken',
+    value: settings.cloudflareApiToken,
+    errors: settings.getErrors('cloudflareApiToken'),
+    code: true,
+}) }}
+
+{{ forms.textField({
+    label: 'Edge lifetime (seconds)'|t('p-cache'),
+    instructions: 'The longest Cloudflare keeps a page (s-maxage). Changes purge pages sooner; this limits how stale one can get if a purge fails.'|t('p-cache'),
+    name: 'edgeMaxAge',
+    value: settings.edgeMaxAge,
+    type: 'number',
+    min: 1,
+    errors: settings.getErrors('edgeMaxAge'),
+}) }}
+
+{{ forms.textField({
+    label: 'Edge tag prefix'|t('p-cache'),
+    instructions: 'Starts every Cloudflare cache tag. Give each install sharing a zone (staging and production, say) its own.'|t('p-cache'),
+    name: 'edgeTagPrefix',
+    value: settings.edgeTagPrefix,
+    errors: settings.getErrors('edgeTagPrefix'),
+    code: true,
+}) }}

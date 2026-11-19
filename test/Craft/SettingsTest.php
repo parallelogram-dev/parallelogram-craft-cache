@@ -39,6 +39,12 @@ final class SettingsTest extends TestCase
             'ignored parameter'           => [['ignoredParams' => ['utm_*', 'a?']], ['ignoredParams']],
             'included pattern'            => [['includedUris' => [['pattern' => 'news(']]], ['includedUris']],
             'excluded pattern'            => [['excludedUris' => [['pattern' => 'news(']]], ['excludedUris']],
+            'edge caching without a zone' => [
+                ['edgeCaching' => true, 'cloudflareApiToken' => '$TOKEN'],
+                ['cloudflareZoneId'],
+            ],
+            'no edge lifetime'            => [['edgeMaxAge' => 0], ['edgeMaxAge']],
+            'an edge prefix with a dash'  => [['edgeTagPrefix' => 'p-c'], ['edgeTagPrefix']],
         ];
     }
 

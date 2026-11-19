@@ -22,8 +22,8 @@ use parallelogram\cache\store\StorageException;
 final readonly class Purges
 {
     /**
-     * @param Closure(): Purger            $purger
-     * @param Closure(list<string>): void $purged
+     * @param Closure(): Purger $purger
+     * @param Closure(list<string>, list<string>): void $purged Takes the URLs purged and the tags that purged them.
      */
     public function __construct(
         private Closure $purger,
@@ -44,7 +44,7 @@ final readonly class Purges
         }
 
         if ([] !== $urls) {
-            ($this->purged)($urls);
+            ($this->purged)($urls, $tags);
         }
     }
 }

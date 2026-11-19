@@ -9,6 +9,7 @@ use parallelogram\cache\capture\PlannedPage;
 use parallelogram\cache\dynamic\PageWarnings;
 use parallelogram\cache\index\CachedPage;
 use parallelogram\cache\index\PageIndexInterface;
+use parallelogram\cache\index\TagKey;
 use parallelogram\cache\store\PageFilesInterface;
 use parallelogram\cache\store\Stamp;
 use parallelogram\cache\store\StorageException;
@@ -35,6 +36,11 @@ final class Capture
 
     private int $siteId = 0;
 
+    /**
+     * @var list<string>|null
+     */
+    private ?array $stored = null;
+
     public function __construct(
         private readonly TagCollectorInterface $collector,
         private readonly PageFilesInterface $files,
@@ -55,6 +61,7 @@ final class Capture
         $this->collector->start();
         $this->page   = $page;
         $this->siteId = $siteId;
+        $this->stored = null;
     }
 
     /**
@@ -86,6 +93,7 @@ final class Capture
         $this->files->write($page->path, $html . $this->stamp->mark());
         $this->index->record(new CachedPage($page->path, $page->url, $this->siteId), $tags);
         $response->getHeaders()->set(CacheHeader::NAME, value: CacheHeader::MISS);
+        $this->stored = TagKey::ofAll($tags);
 
         return true;
     }
@@ -93,5 +101,16 @@ final class Capture
     public function isCapturing(): bool
     {
         return null !== $this->page;
+    }
+
+    /**
+     * The tags of the page this request stored, as the index stores them, or
+     * null when it stored none.
+     *
+     * @return list<string>|null
+     */
+    public function storedTags(): ?array
+    {
+        return $this->stored;
     }
 }
