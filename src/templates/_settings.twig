@@ -1,0 +1,91 @@
+{% import '_includes/forms' as forms %}
+
+{{ forms.lightswitchField({
+    label: 'Cache pages'|t('p-cache'),
+    instructions: 'Turning this off deletes every cached page.'|t('p-cache'),
+    name: 'enabled',
+    on: settings.enabled,
+}) }}
+
+{{ forms.textField({
+    label: 'Cache folder'|t('p-cache'),
+    instructions: 'Inside the web root. nginx serves pages from the same path, so regenerate the include (php craft p-cache/nginx) after changing it.'|t('p-cache'),
+    name: 'cacheFolder',
+    value: settings.cacheFolder,
+    errors: settings.getErrors('cacheFolder'),
+    code: true,
+}) }}
+
+{{ forms.editableTableField({
+    label: 'Included URIs'|t('p-cache'),
+    instructions: 'Regular expressions without delimiters, matched anywhere in the URI (no leading slash). * on its own matches every URI. Leave the site empty for every site.'|t('p-cache'),
+    name: 'includedUris',
+    cols: {
+        siteUid: { type: 'singleline', heading: 'Site UID'|t('p-cache'), code: true },
+        pattern: { type: 'singleline', heading: 'Pattern'|t('p-cache'), code: true },
+    },
+    rows: settings.includedUris,
+    allowAdd: true,
+    allowDelete: true,
+    allowReorder: true,
+    errors: settings.getErrors('includedUris'),
+}) }}
+
+{{ forms.editableTableField({
+    label: 'Excluded URIs'|t('p-cache'),
+    instructions: 'Never cached, even when included above.'|t('p-cache'),
+    name: 'excludedUris',
+    cols: {
+        siteUid: { type: 'singleline', heading: 'Site UID'|t('p-cache'), code: true },
+        pattern: { type: 'singleline', heading: 'Pattern'|t('p-cache'), code: true },
+    },
+    rows: settings.excludedUris,
+    allowAdd: true,
+    allowDelete: true,
+    allowReorder: true,
+    errors: settings.getErrors('excludedUris'),
+}) }}
+
+{{ forms.textField({
+    label: 'Cached query parameters'|t('p-cache'),
+    instructions: 'Each combination of these parameters is cached as its own page, served by PHP. Separate names with commas.'|t('p-cache'),
+    name: 'queryParams',
+    value: settings.queryParams|join(', '),
+    errors: settings.getErrors('queryParams'),
+    code: true,
+}) }}
+
+{{ forms.textField({
+    label: 'Ignored query parameters'|t('p-cache'),
+    instructions: 'Tracking parameters that still get the page’s own cached file. A trailing * matches by prefix. Regenerate the nginx include after changing them.'|t('p-cache'),
+    name: 'ignoredParams',
+    value: settings.ignoredParams|join(', '),
+    errors: settings.getErrors('ignoredParams'),
+    code: true,
+}) }}
+
+{{ forms.textField({
+    label: 'Maximum age (days)'|t('p-cache'),
+    name: 'maxAge',
+    value: settings.maxAge,
+    type: 'number',
+    min: 1,
+    errors: settings.getErrors('maxAge'),
+}) }}
+
+{{ forms.textField({
+    label: 'Build stamp variable'|t('p-cache'),
+    instructions: 'The environment variable that changes with each deploy. When it’s empty, project config’s last change time is used.'|t('p-cache'),
+    name: 'stampVariable',
+    value: settings.stampVariable,
+    code: true,
+}) }}
+
+{{ forms.textField({
+    label: 'Bypass cookie'|t('p-cache'),
+    instructions: 'Set when someone logs in, so nginx skips the cache for them.'|t('p-cache'),
+    name: 'bypassCookie',
+    value: settings.bypassCookie,
+    errors: settings.getErrors('bypassCookie'),
+    code: true,
+}) }}

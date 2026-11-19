@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace parallelogram\cache\craft;
+
+use Closure;
+use craft\web\Request;
+use craft\web\Response;
+use yii\web\Cookie;
+
+/**
+ * The cookie that makes nginx (and the plugin) skip the cache, set when
+ * someone logs in and removed when they log out, so logged-in visitors never
+ * get, or leave behind, a cached page.
+ *
+ * It's set for control panel logins too, since the same session is logged in
+ * on the front end.
+ *
+ * @internal
+ */
+final readonly class BypassCookie
+{
+    /**
+     * @param Closure(): ?Response $response The current web response, if there is one.
+     * @param Closure(): bool  $isSecure Whether the request came over HTTPS.
+     */
+    public function __construct(
+        private string $name,
+        private Closure $response,
+        private Closure $isSecure,
+    ) {}
+
+    /**
+     * Whether a request (web or console) came over HTTPS.
+     */
+    public static function isSecure(mixed $request): bool
+    {
+        return $request instanceof Request && $request->getIsSecureConnection();
+    }
+
+    /**
+     * The response, when it's a web one (console requests have none to set
+     * cookies on).
+     */
+    public static function webResponse(mixed $response): ?Response
+    {
+        return $response instanceof Response ? $response : null;
+    }
+
+    public function remove(): void
+    {
+        $response = ($this->response)();
+
+        if (null !== $response) {
+            $response->getCookies()->remove($this->cookie(), removeFromBrowser: true);
+        }
+    }
+
+    public function set(): void
+    {
+        $response = ($this->response)();
+
+        if (null !== $response) {
+            $response->getCookies()->add($this->cookie());
+        }
+    }
+
+    private function cookie(): Cookie
+    {
+        return new Cookie([
+            'name'     => $this->name,
+            'value'    => '1',
+            'path'     => '/',
+            'httpOnly' => true,
+            'secure'   => ($this->isSecure)(),
+            'sameSite' => Cookie::SAME_SITE_LAX,
+        ]);
+    }
+}

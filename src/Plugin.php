@@ -1,0 +1,207 @@
+<?php
+
+declare(strict_types=1);
+
+namespace parallelogram\cache;
+
+use Craft;
+use craft\base\Plugin as BasePlugin;
+use craft\errors\SiteNotFoundException;
+use craft\events\PluginEvent;
+use craft\services\Plugins;
+use craft\web\Request;
+use craft\web\Response as WebResponse;
+use craft\web\View;
+use Override;
+use parallelogram\cache\craft\BypassCookie;
+use parallelogram\cache\craft\PageRequests;
+use parallelogram\cache\craft\Purges;
+use parallelogram\cache\craft\Services;
+use parallelogram\cache\events\PagesPurgedEvent;
+use parallelogram\cache\models\Settings;
+use parallelogram\cache\purge\Purger;
+use parallelogram\cache\store\StorageException;
+use parallelogram\craftkit\craft\InvalidationEvents;
+use Random\RandomException;
+use Twig\Error\LoaderError;
+use Twig\Error\RuntimeError;
+use Twig\Error\SyntaxError;
+use yii\base\Event;
+use yii\base\Exception;
+use yii\base\InvalidConfigException;
+use yii\web\Response;
+use yii\web\User;
+
+use function assert;
+
+/**
+ * Parallelogram Cache: whole pages stored as static HTML that nginx serves
+ * without PHP, and deleted as soon as anything they used changes.
+ *
+ * @api
+ *
+ * @method Settings getSettings()
+ */
+final class Plugin extends BasePlugin
+{
+    /**
+     * Fired with a {@see PagesPurgedEvent} after cached pages were deleted.
+     */
+    public const string EVENT_AFTER_PURGE = 'afterPurge';
+
+    public bool $hasCpSettings = true;
+
+    public string $schemaVersion = '0.1.0';
+
+    private ?string $servedPage = null;
+
+    private static function view(): View
+    {
+        $view = Craft::$app->getView();
+        assert($view instanceof View, description: "Craft's view is always its web view, in console requests too.");
+
+        return $view;
+    }
+
+    /**
+     * Turning caching off deletes everything that was cached.
+     *
+     * @throws StorageException
+     */
+    #[Override]
+    public function afterSaveSettings(): void
+    {
+        parent::afterSaveSettings();
+
+        if (! $this->getSettings()->enabled) {
+            Services::purger($this->getSettings())->all();
+        }
+    }
+
+    /**
+     * Answers or captures a request, if it's a cacheable page: when a current
+     * file exists for it, the app's catch-all route sends that file instead
+     * of rendering; otherwise the rendered response is stored once it's
+     * prepared.
+     *
+     * @return string|null The cached HTML that will be sent, if any.
+     *
+     * @throws InvalidConfigException When the request's path can't be read.
+     * @throws SiteNotFoundException When there's no current site.
+     * @throws Exception When project config can't be read for the build stamp.
+     */
+    public function handle(mixed $request): ?string
+    {
+        $settings = $this->getSettings();
+
+        if (! $settings->enabled || ! $request instanceof Request || $request->getIsConsoleRequest()) {
+            return null;
+        }
+
+        $capture = Services::capture($settings);
+        $html    = (new PageRequests(
+            Services::planner($settings),
+            Services::files($settings),
+            Services::stamp($settings),
+            $capture,
+            $settings->bypassCookie,
+        ))->start($request, Craft::$app->getSites()->getCurrentSite());
+
+        if (null !== $html) {
+            $this->servedPage     = $html;
+            Craft::$app->catchAll = ['p-cache/pages/serve'];
+
+            return $html;
+        }
+
+        if ($capture->isCapturing()) {
+            Craft::$app->getResponse()->on(
+                Response::EVENT_AFTER_PREPARE,
+                /** @throws StorageException|RandomException */
+                static fn(Event $event): bool => $event->sender instanceof Response && $capture->finish($event->sender),
+            );
+        }
+
+        return null;
+    }
+
+    #[Override]
+    public function init(): void
+    {
+        parent::init();
+
+        InvalidationEvents::listen(
+            (new Purges(
+                fn(): Purger => Services::purger($this->getSettings()),
+                /** @param list<string> $urls */
+                function (array $urls): void {
+                    $this->trigger(self::EVENT_AFTER_PURGE, new PagesPurgedEvent(['urls' => $urls]));
+                },
+            ))->purge(...),
+        );
+        Event::on(
+            Plugins::class,
+            Plugins::EVENT_AFTER_DISABLE_PLUGIN,
+            [$this, 'purgeEverythingFor'],
+        );
+        Event::on(
+            Plugins::class,
+            Plugins::EVENT_BEFORE_UNINSTALL_PLUGIN,
+            [$this, 'purgeEverythingFor'],
+        );
+
+        $cookie = new BypassCookie(
+            $this->getSettings()->bypassCookie,
+            static fn(): ?WebResponse => BypassCookie::webResponse(Craft::$app->getResponse()),
+            static fn(): bool => BypassCookie::isSecure(Craft::$app->getRequest()),
+        );
+        Event::on(User::class, User::EVENT_AFTER_LOGIN, $cookie->set(...));
+        Event::on(User::class, User::EVENT_AFTER_LOGOUT, $cookie->remove(...));
+
+        Craft::$app->onInit(
+            /** @throws InvalidConfigException|SiteNotFoundException|Exception */
+            fn(): ?string => $this->handle(Craft::$app->getRequest()),
+        );
+    }
+
+    /**
+     * Disabling or uninstalling the plugin deletes everything it cached.
+     *
+     * @throws StorageException
+     */
+    public function purgeEverythingFor(PluginEvent $event): void
+    {
+        if ($event->plugin === $this) {
+            Services::purger($this->getSettings())->all();
+        }
+    }
+
+    /**
+     * Hands over the cached page found for this request, once.
+     */
+    public function takeServedPage(): ?string
+    {
+        $html             = $this->servedPage;
+        $this->servedPage = null;
+
+        return $html;
+    }
+
+    #[Override]
+    protected function createSettingsModel(): Settings
+    {
+        return new Settings();
+    }
+
+    /**
+     * @throws Exception
+     * @throws LoaderError
+     * @throws RuntimeError
+     * @throws SyntaxError When the settings template is broken.
+     */
+    #[Override]
+    protected function settingsHtml(): ?string
+    {
+        return self::view()->renderTemplate('p-cache/_settings', ['settings' => $this->getSettings()]);
+    }
+}

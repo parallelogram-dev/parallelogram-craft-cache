@@ -1,0 +1,132 @@
+<?php
+
+declare(strict_types=1);
+
+namespace parallelogram\cache\test\Craft;
+
+use Override;
+use parallelogram\cache\capture\PlannedPage;
+use parallelogram\cache\craft\Capture;
+use parallelogram\cache\index\CachedPage;
+use parallelogram\cache\store\Stamp;
+use parallelogram\cache\test\TestAsset\Fake\InMemoryPageFiles;
+use parallelogram\cache\test\TestAsset\Fake\InMemoryPageIndex;
+use parallelogram\craftkit\testing\InMemoryTagCollector;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Throwable;
+use yii\web\Response;
+
+/**
+ * @internal
+ */
+#[CoversClass(Capture::class)]
+#[Group('integration')]
+#[Group('craft')]
+final class CaptureTest extends TestCase
+{
+    private InMemoryTagCollector $collector;
+
+    private InMemoryPageFiles $files;
+
+    private InMemoryPageIndex $index;
+
+    /**
+     * @return array<string, array{int, string, ?string}>
+     */
+    public static function provideUncachableResponses(): array
+    {
+        return [
+            'not found' => [404, 'text/html; charset=UTF-8', '<p>Missing</p>'],
+            'JSON'      => [200, 'application/json', '{}'],
+            'no type'   => [200, '', '<p>Hi</p>'],
+            'empty'     => [200, 'text/html', ''],
+            'a stream'  => [200, 'text/html', null],
+        ];
+    }
+
+    private static function response(int $status, string $type, ?string $content): Response
+    {
+        $response = new Response();
+        $response->setStatusCode($status);
+        $response->content = $content;
+
+        if ('' !== $type) {
+            $response->getHeaders()->set('Content-Type', $type);
+        }
+
+        return $response;
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function doesNothingWhenNothingWasBegun(): void
+    {
+        $capture = $this->capture();
+
+        static::assertSame(
+            [false, false],
+            [$capture->isCapturing(), $capture->finish(self::response(200, type: 'text/html', content: '<p>Hi</p>'))],
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function storesAnHtmlPageWithItsStampAndTags(): void
+    {
+        $capture = $this->capture();
+        $capture->begin(new PlannedPage('https/a/index.html', 'https://a/'), siteId: 2);
+        $this->collector->collect(['element::5', 'p::nav:main']);
+
+        $stored = $capture->finish(self::response(200, type: 'text/html; charset=UTF-8', content: '<p>Hi</p>'));
+
+        static::assertEquals(
+            [
+                true,
+                '<p>Hi</p><!-- Cached by Parallelogram Cache, build 7 -->',
+                [new CachedPage('https/a/index.html', 'https://a/', 2)],
+            ],
+            [$stored, $this->files->read('https/a/index.html'), $this->index->forTags(['p::nav:main'])],
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[DataProvider('provideUncachableResponses')]
+    #[Test]
+    public function storesNothingButStillStopsCollecting(int $status, string $type, ?string $content): void
+    {
+        $capture = $this->capture();
+        $capture->begin(new PlannedPage('https/a/index.html', 'https://a/'), siteId: 1);
+
+        static::assertSame(
+            [false, false, []],
+            [
+                $capture->finish(self::response($status, $type, $content)),
+                $this->collector->isCollecting(),
+                $this->files->files,
+            ],
+        );
+    }
+
+    #[Override]
+    protected function setUp(): void
+    {
+        $this->collector = new InMemoryTagCollector();
+        $this->files     = new InMemoryPageFiles();
+        $this->index     = new InMemoryPageIndex();
+    }
+
+    private function capture(): Capture
+    {
+        return new Capture($this->collector, $this->files, $this->index, new Stamp('7'));
+    }
+}

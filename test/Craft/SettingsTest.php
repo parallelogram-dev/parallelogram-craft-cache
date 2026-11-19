@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace parallelogram\cache\test\Craft;
+
+use parallelogram\cache\capture\UriPattern;
+use parallelogram\cache\capture\UriRules;
+use parallelogram\cache\models\Settings;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+use function array_keys;
+
+/**
+ * @internal
+ */
+#[CoversClass(Settings::class)]
+#[Group('integration')]
+#[Group('craft')]
+final class SettingsTest extends TestCase
+{
+    /**
+     * @return array<string, array{array<string, mixed>, list<string>}>
+     */
+    public static function provideInvalidSettings(): array
+    {
+        return [
+            'folder outside the web root' => [['cacheFolder' => '../cache'], ['cacheFolder']],
+            'odd cookie name'             => [['bypassCookie' => 'by pass'], ['bypassCookie']],
+            'no maximum age'              => [['maxAge' => 0], ['maxAge']],
+            'cached parameter'            => [['queryParams' => 'page, a b'], ['queryParams']],
+            'ignored parameter'           => [['ignoredParams' => ['utm_*', 'a?']], ['ignoredParams']],
+            'included pattern'            => [['includedUris' => [['pattern' => 'news(']]], ['includedUris']],
+            'excluded pattern'            => [['excludedUris' => [['pattern' => 'news(']]], ['excludedUris']],
+        ];
+    }
+
+    #[Test]
+    public function acceptsTheDefaultsAndTidiesListsAndTheFolder(): void
+    {
+        $settings = new Settings(['cacheFolder' => '/cache/p-cache/', 'queryParams' => 'page, sort']);
+
+        static::assertSame(
+            [true, 'cache/p-cache', ['page', 'sort']],
+            [$settings->validate(), $settings->cacheFolder, $settings->queryParams],
+        );
+    }
+
+    #[Test]
+    public function buildsUriAndQueryRules(): void
+    {
+        $settings = new Settings(['excludedUris' => [['siteUid' => 's', 'pattern' => '^admin']]]);
+
+        static::assertEquals(
+            [
+                new UriRules([new UriPattern('*')], [new UriPattern('^admin', 's')]),
+                ['page'],
+                ['utm_*', 'gclid', 'fbclid'],
+            ],
+            [$settings->uriRules(), $settings->queryRules()->allowed, $settings->queryRules()->ignored],
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     * @param list<string>         $attributes
+     */
+    #[DataProvider('provideInvalidSettings')]
+    #[Test]
+    public function rejectsSettingsThatCantWork(array $values, array $attributes): void
+    {
+        $settings = new Settings($values);
+        $settings->validate();
+
+        static::assertSame($attributes, array_keys($settings->getErrors()));
+    }
+}

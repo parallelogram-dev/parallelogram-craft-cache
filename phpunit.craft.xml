@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Integration tests that boot a real Craft site. Run them from the sandbox
+    project, which requires this plugin through a path repository:
+
+        cd ../parallelogram-craft-sandbox
+        vendor/bin/phpunit -c vendor/parallelogram/craft-cache/phpunit.craft.xml
+
+    They use their own Craft install, under the pca_ table prefix, inside the
+    craft_images_test database (the sandbox's database user can't create
+    another database). Install it once with test/Craft/install-test-db.sh.
+    The app ID is separate too, so the two suites never share cached data.
+
+    Each test must still name the class it covers, but may run anything else
+    (Craft itself, and the rest of the plugin) without listing it.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/12.5/phpunit.xsd"
+         bootstrap="test/Craft/bootstrap.php"
+         cacheDirectory=".phpunit.cache/craft"
+         colors="true"
+         executionOrder="random"
+         failOnRisky="true"
+         failOnWarning="true"
+         beStrictAboutOutputDuringTests="true"
+         beStrictAboutCoverageMetadata="false"
+         requireCoverageMetadata="true">
+    <php>
+        <env name="CRAFT_DB_DATABASE" value="craft_images_test" force="true"/>
+        <env name="CRAFT_DB_TABLE_PREFIX" value="pca_" force="true"/>
+        <env name="CRAFT_APP_ID" value="parallelogram-cache-tests" force="true"/>
+    </php>
+    <testsuites>
+        <testsuite name="craft">
+            <directory>test/Craft</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>src</directory>
+        </include>
+    </source>
+</phpunit>

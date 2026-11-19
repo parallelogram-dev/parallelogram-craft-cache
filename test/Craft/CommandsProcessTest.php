@@ -1,0 +1,120 @@
+<?php
+
+declare(strict_types=1);
+
+namespace parallelogram\cache\test\Craft;
+
+use FilesystemIterator;
+use Override;
+use parallelogram\cache\console\controllers\DeployController;
+use parallelogram\cache\console\controllers\NginxController;
+use parallelogram\cache\test\Trait\RunsCraftCommandsTrait;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
+use Throwable;
+
+use function bin2hex;
+use function is_dir;
+use function random_bytes;
+use function rmdir;
+use function str_contains;
+use function sys_get_temp_dir;
+use function unlink;
+
+/**
+ * Runs the console commands as `php craft` processes against the test
+ * install, with a temporary web root. Their coverage isn't recorded, since
+ * they run in another process.
+ *
+ * @internal
+ */
+#[CoversClass(NginxController::class)]
+#[CoversClass(DeployController::class)]
+#[Group('integration')]
+#[Group('craft')]
+final class CommandsProcessTest extends TestCase
+{
+    use RunsCraftCommandsTrait;
+
+    private string $webRoot = '';
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function printsAStandaloneInclude(): void
+    {
+        [$code, $output] = self::execute('p-cache/nginx --standalone');
+
+        static::assertSame([0, true], [$code, str_contains($output, 'location / {')]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function printsTheIncludeForASharedCraftConfig(): void
+    {
+        [$code, $output] = self::execute('p-cache/nginx');
+
+        static::assertSame([0, true], [$code, str_contains($output, 'set $cache_path $p_cache_path;')]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function purgesOnceForEachNewBuild(): void
+    {
+        $environment = ['CRAFT_WEB_ROOT' => $this->webRoot];
+        $arguments   = 'p-cache/deploy';
+
+        [, $first] = self::execute($arguments, $environment);
+        [, $second] = self::execute($arguments, $environment);
+        [, $forced] = self::execute("{$arguments} --force", $environment);
+
+        static::assertSame(
+            [true, true, true],
+            [
+                str_contains($first, 'purged'),
+                str_contains($second, 'already deployed'),
+                str_contains($forced, 'purged'),
+            ],
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Override]
+    protected function setUp(): void
+    {
+        $this->webRoot = sys_get_temp_dir() . '/p-cache-cli-' . bin2hex(random_bytes(6));
+    }
+
+    #[Override]
+    protected function tearDown(): void
+    {
+        if (! is_dir($this->webRoot)) {
+            return;
+        }
+
+        foreach (new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($this->webRoot, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST,
+        ) as $entry) {
+            if (! $entry instanceof SplFileInfo) {
+                continue;
+            }
+
+            $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+        }
+
+        rmdir($this->webRoot);
+    }
+}
