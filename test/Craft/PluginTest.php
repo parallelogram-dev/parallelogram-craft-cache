@@ -8,7 +8,9 @@ use Craft;
 use craft\base\PluginInterface;
 use craft\controllers\PluginsController;
 use craft\events\PluginEvent;
+use craft\events\RegisterComponentTypesEvent;
 use craft\services\Plugins;
+use craft\services\Utilities;
 use craft\web\Response;
 use craft\web\TemplateResponseBehavior;
 use craft\web\View;
@@ -21,6 +23,7 @@ use parallelogram\cache\Plugin;
 use parallelogram\cache\support\Row;
 use parallelogram\cache\test\Trait\StubsRequestsTrait;
 use parallelogram\cache\test\Trait\UsesCraftAppTrait;
+use parallelogram\cache\utilities\WarmUtility;
 use parallelogram\craftkit\craft\CraftInvalidator;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -30,6 +33,7 @@ use Throwable;
 use yii\base\Event;
 use yii\web\User;
 
+use function in_array;
 use function is_dir;
 use function str_contains;
 
@@ -66,6 +70,19 @@ final class PluginTest extends TestCase
         static::assertInstanceOf(Response::class, $response);
 
         return $response;
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function addsItsUtility(): void
+    {
+        $event = new RegisterComponentTypesEvent(['types' => []]);
+
+        Event::trigger(Utilities::class, Utilities::EVENT_REGISTER_UTILITIES, $event);
+
+        static::assertTrue(in_array(WarmUtility::class, $event->types, strict: true));
     }
 
     /**

@@ -8,6 +8,7 @@ use FilesystemIterator;
 use Override;
 use parallelogram\cache\console\controllers\DeployController;
 use parallelogram\cache\console\controllers\NginxController;
+use parallelogram\cache\console\controllers\WarmController;
 use parallelogram\cache\test\Trait\RunsCraftCommandsTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -35,6 +36,7 @@ use function unlink;
  */
 #[CoversClass(NginxController::class)]
 #[CoversClass(DeployController::class)]
+#[CoversClass(WarmController::class)]
 #[Group('integration')]
 #[Group('craft')]
 final class CommandsProcessTest extends TestCase
@@ -72,7 +74,7 @@ final class CommandsProcessTest extends TestCase
     public function purgesOnceForEachNewBuild(): void
     {
         $environment = ['CRAFT_WEB_ROOT' => $this->webRoot];
-        $arguments   = 'p-cache/deploy';
+        $arguments   = 'p-cache/deploy --no-warm';
 
         [, $first] = self::execute($arguments, $environment);
         [, $second] = self::execute($arguments, $environment);
@@ -86,6 +88,28 @@ final class CommandsProcessTest extends TestCase
                 str_contains($forced, 'purged'),
             ],
         );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function refusesASiteThatDoesntExist(): void
+    {
+        [$code, , $errors] = self::execute('p-cache/warm --site=nope');
+
+        static::assertSame([64, true], [$code, str_contains($errors, 'no site with the handle “nope”')]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function warmsAndSummarises(): void
+    {
+        [$code, $output] = self::execute('p-cache/warm --limit=1', ['CRAFT_WEB_ROOT' => $this->webRoot]);
+
+        static::assertSame([0, true], [$code, str_contains($output, 'cached,')]);
     }
 
     /**

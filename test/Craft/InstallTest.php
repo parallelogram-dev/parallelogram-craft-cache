@@ -6,6 +6,7 @@ namespace parallelogram\cache\test\Craft;
 
 use Craft;
 use parallelogram\cache\craft\DbPageIndex;
+use parallelogram\cache\craft\DbPendingUrls;
 use parallelogram\cache\migrations\Install;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -14,7 +15,8 @@ use PHPUnit\Framework\TestCase;
 use Throwable;
 
 /**
- * Drops and recreates the plugin's tables in the test install, outside any
+ * Drops and recreates the plugin's tables (the page index and the waiting
+ * list) in the test install, outside any
  * transaction (table changes commit straight away), and leaves them in
  * place.
  *
@@ -32,6 +34,7 @@ final class InstallTest extends TestCase
         return (
             null !== $db->getTableSchema(DbPageIndex::PAGES, refresh: true)
                 && null !== $db->getTableSchema(DbPageIndex::TAGS, refresh: true)
+                && null !== $db->getTableSchema(DbPendingUrls::TABLE, refresh: true)
         );
     }
 

@@ -1,0 +1,10 @@
+<form method="post" accept-charset="UTF-8">
+    {{ csrfInput() }}
+    {{ actionInput('p-cache/utility/warm') }}
+    <p class="instructions">{{ 'Renders every page the sitemap lists (or every live entry and category, without Parallelogram SEO) so visitors get cached pages straight away. Pages that are already cached are left alone; progress shows in the queue.'|t('p-cache') }}</p>
+    <button type="submit" class="btn submit">{{ 'Warm the cache'|t('p-cache') }}</button>
+</form>
+
+<hr>
+
+<p class="light">{{ 'On a server, php craft p-cache/warm does the same with progress in the terminal, and php craft p-cache/deploy warms after a deploy.'|t('p-cache') }}</p>

@@ -89,3 +89,50 @@
     errors: settings.getErrors('bypassCookie'),
     code: true,
 }) }}
+
+<hr>
+
+{{ forms.lightswitchField({
+    label: 'Warm purged pages again'|t('p-cache'),
+    instructions: 'After a change deletes cached pages, render them again in the queue so the next visitor gets a cached page.'|t('p-cache'),
+    name: 'refreshPurged',
+    on: settings.refreshPurged,
+}) }}
+
+{{ forms.textField({
+    label: 'Refresh delay (seconds)'|t('p-cache'),
+    instructions: 'How long to wait after a change before warming, so a burst of saves is warmed by one job.'|t('p-cache'),
+    name: 'refreshDelay',
+    value: settings.refreshDelay,
+    type: 'number',
+    min: 0,
+    errors: settings.getErrors('refreshDelay'),
+}) }}
+
+{{ forms.textField({
+    label: 'Pages per warming job'|t('p-cache'),
+    name: 'warmBatchSize',
+    value: settings.warmBatchSize,
+    type: 'number',
+    min: 1,
+    errors: settings.getErrors('warmBatchSize'),
+}) }}
+
+{{ forms.textField({
+    label: 'Render timeout (seconds)'|t('p-cache'),
+    instructions: 'A page that takes longer to render while warming is stopped and reported.'|t('p-cache'),
+    name: 'warmTimeout',
+    value: settings.warmTimeout,
+    type: 'number',
+    min: 1,
+    errors: settings.getErrors('warmTimeout'),
+}) }}
+
+{{ forms.textField({
+    label: 'PHP binary'|t('p-cache'),
+    instructions: 'The PHP command-line binary that renders pages while warming. Leave empty to use the one running the queue, or php on the PATH when the queue runs inside the web server.'|t('p-cache'),
+    name: 'phpBinary',
+    value: settings.phpBinary,
+    errors: settings.getErrors('phpBinary'),
+    code: true,
+}) }}

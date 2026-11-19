@@ -58,6 +58,12 @@ final class Settings extends Model
     public int $maxAge = 7;
 
     /**
+     * The PHP command-line binary that renders pages for warming. Empty uses
+     * the running binary on the command line, otherwise `php` on the PATH.
+     */
+    public string $phpBinary = '';
+
+    /**
      * Query parameters cached as their own variant of a page.
      *
      * @var list<string>
@@ -65,10 +71,31 @@ final class Settings extends Model
     public array $queryParams = ['page'];
 
     /**
+     * Seconds to wait after a purge before warming the purged pages again,
+     * so a burst of saves is warmed by one job.
+     */
+    public int $refreshDelay = 10;
+
+    /**
+     * Whether purged pages are warmed again after a change.
+     */
+    public bool $refreshPurged = true;
+
+    /**
      * The environment variable holding the build stamp. When it's empty,
      * project config's last change time is used instead.
      */
     public string $stampVariable = 'VERSION';
+
+    /**
+     * How many pages each warming job renders before handing on to the next.
+     */
+    public int $warmBatchSize = 25;
+
+    /**
+     * Seconds a page may take to render while warming before it's stopped.
+     */
+    public int $warmTimeout = 60;
 
     public function queryRules(): QueryRules
     {
@@ -117,9 +144,11 @@ final class Settings extends Model
     protected function defineRules(): array
     {
         return [
-            [['cacheFolder', 'bypassCookie', 'stampVariable'], 'trim'],
+            [['cacheFolder', 'bypassCookie', 'stampVariable', 'phpBinary'], 'trim'],
             [['cacheFolder', 'bypassCookie'], 'required'],
-            [['enabled'], 'boolean'],
+            [['enabled', 'refreshPurged'], 'boolean'],
+            [['refreshDelay'], 'integer', 'min' => 0],
+            [['warmBatchSize', 'warmTimeout'], 'integer', 'min' => 1],
             [['maxAge'], 'integer', 'min' => 1],
             [['cacheFolder'], 'validateCacheFolder'],
             [['bypassCookie'], 'match', 'pattern' => '/^[A-Za-z0-9_-]+$/'],

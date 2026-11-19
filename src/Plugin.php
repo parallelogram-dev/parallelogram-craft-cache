@@ -8,7 +8,9 @@ use Craft;
 use craft\base\Plugin as BasePlugin;
 use craft\errors\SiteNotFoundException;
 use craft\events\PluginEvent;
+use craft\events\RegisterComponentTypesEvent;
 use craft\services\Plugins;
+use craft\services\Utilities;
 use craft\web\Request;
 use craft\web\Response as WebResponse;
 use craft\web\View;
@@ -16,11 +18,13 @@ use Override;
 use parallelogram\cache\craft\BypassCookie;
 use parallelogram\cache\craft\PageRequests;
 use parallelogram\cache\craft\Purges;
+use parallelogram\cache\craft\Refreshes;
 use parallelogram\cache\craft\Services;
 use parallelogram\cache\events\PagesPurgedEvent;
 use parallelogram\cache\models\Settings;
 use parallelogram\cache\purge\Purger;
 use parallelogram\cache\store\StorageException;
+use parallelogram\cache\utilities\WarmUtility;
 use parallelogram\craftkit\craft\InvalidationEvents;
 use Random\RandomException;
 use Twig\Error\LoaderError;
@@ -138,6 +142,16 @@ final class Plugin extends BasePlugin
                     $this->trigger(self::EVENT_AFTER_PURGE, new PagesPurgedEvent(['urls' => $urls]));
                 },
             ))->purge(...),
+        );
+        Event::on(self::class, self::EVENT_AFTER_PURGE, Refreshes::afterPurge(...));
+        Event::on(
+            Utilities::class,
+            Utilities::EVENT_REGISTER_UTILITIES,
+            static function (
+                RegisterComponentTypesEvent $event,
+            ): void {
+                $event->types[] = WarmUtility::class;
+            },
         );
         Event::on(
             Plugins::class,

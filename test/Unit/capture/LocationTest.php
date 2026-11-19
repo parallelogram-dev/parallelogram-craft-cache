@@ -27,8 +27,14 @@ final class LocationTest extends TestCase
     public function buildsAUrlWithTheGivenQueryString(): void
     {
         static::assertSame(
-            'http://example.test_8080/news?page=2',
-            (new Location('http', 'example.test_8080', 'news'))->url(queryString: 'page=2'),
+            'http://example.test/news?page=2',
+            (new Location('http', 'example.test', 'news'))->url(queryString: 'page=2'),
         );
+    }
+
+    #[Test]
+    public function writesANonStandardPortBackIntoTheUrl(): void
+    {
+        static::assertSame('http://localhost:8094/news', (new Location('http', 'localhost_8094', 'news'))->url());
     }
 }

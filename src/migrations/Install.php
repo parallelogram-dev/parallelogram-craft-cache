@@ -8,10 +8,12 @@ use craft\db\Migration;
 use craft\db\Table;
 use Override;
 use parallelogram\cache\craft\DbPageIndex;
+use parallelogram\cache\craft\DbPendingUrls;
 
 /**
- * Creates the page index: one row per cached page, and the tags each page
- * used. Uninstalling drops both.
+ * Creates the page index (one row per cached page, and the tags each page
+ * used) and the list of URLs waiting to be warmed again. Uninstalling drops
+ * them. Each table is created only when it's missing.
  *
  * @internal
  */
@@ -20,6 +22,7 @@ final class Install extends Migration
     #[Override]
     public function safeDown(): bool
     {
+        $this->dropTableIfExists(DbPendingUrls::TABLE);
         $this->dropTableIfExists(DbPageIndex::TAGS);
         $this->dropTableIfExists(DbPageIndex::PAGES);
 
@@ -29,10 +32,24 @@ final class Install extends Migration
     #[Override]
     public function safeUp(): bool
     {
-        if ($this->db->tableExists(DbPageIndex::PAGES)) {
-            return true;
+        if (! $this->db->tableExists(DbPageIndex::PAGES)) {
+            $this->createPageIndex();
         }
 
+        if (! $this->db->tableExists(DbPendingUrls::TABLE)) {
+            $this->createTable(DbPendingUrls::TABLE, [
+                'id'      => $this->primaryKey(),
+                'urlHash' => $this->char(40)->notNull(),
+                'url'     => $this->text()->notNull(),
+            ]);
+            $this->createIndex(null, DbPendingUrls::TABLE, ['urlHash'], unique: true);
+        }
+
+        return true;
+    }
+
+    private function createPageIndex(): void
+    {
         $this->createTable(DbPageIndex::PAGES, [
             'id'          => $this->primaryKey(),
             'siteId'      => $this->integer()->notNull(),
@@ -54,7 +71,5 @@ final class Install extends Migration
         ]);
         $this->createIndex(null, DbPageIndex::TAGS, ['tag'], unique: false);
         $this->addForeignKey(null, DbPageIndex::TAGS, ['pageId'], DbPageIndex::PAGES, ['id'], delete: 'CASCADE');
-
-        return true;
     }
 }

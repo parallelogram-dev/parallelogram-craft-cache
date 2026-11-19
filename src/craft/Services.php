@@ -91,7 +91,7 @@ final class Services
      * The web root, which console requests (the queue, deploy commands)
      * only know when `CRAFT_WEB_ROOT` is set; otherwise `@root/web`.
      */
-    private static function webRoot(): string
+    public static function webRoot(): string
     {
         $root = Craft::getAlias('@webroot', throwException: false);
 

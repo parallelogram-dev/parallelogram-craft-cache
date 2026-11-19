@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace parallelogram\cache\console\controllers;
 
 use craft\console\Controller;
+use craft\helpers\Queue;
 use Override;
 use parallelogram\cache\craft\Services;
+use parallelogram\cache\jobs\WarmJob;
 use parallelogram\cache\Plugin;
 use parallelogram\cache\store\StorageException;
 use Random\RandomException;
@@ -15,7 +17,7 @@ use yii\console\ExitCode;
 
 /**
  * Purges every cached page when the build stamp has changed since the last
- * deploy. Run it as a deploy step.
+ * deploy, then queues warming them again. Run it as a deploy step.
  *
  * @internal
  */
@@ -25,6 +27,11 @@ final class DeployController extends Controller
      * Purge everything even when the stamp hasn't changed.
      */
     public bool $force = false;
+
+    /**
+     * Don't queue warming the cache after purging it.
+     */
+    public bool $noWarm = false;
 
     /**
      * @throws StorageException When the cache folder can't be cleared.
@@ -47,11 +54,18 @@ final class DeployController extends Controller
             ? Services::deployer($settings)->redeploy($stamp)
             : Services::deployer($settings)->deploy($stamp);
 
-        $this->stdout(
-            null === $purged
-                ? "Build {$stamp->value} is already deployed; nothing purged.\n"
-                : "Build {$stamp->value}: purged {$purged} cached page(s).\n",
-        );
+        if (null === $purged) {
+            $this->stdout("Build {$stamp->value} is already deployed; nothing purged.\n");
+
+            return ExitCode::OK;
+        }
+
+        $this->stdout("Build {$stamp->value}: purged {$purged} cached page(s).\n");
+
+        if (! $this->noWarm) {
+            Queue::push(new WarmJob(['batchSize' => $settings->warmBatchSize]));
+            $this->stdout("Queued warming the cache.\n");
+        }
 
         return ExitCode::OK;
     }
@@ -62,6 +76,6 @@ final class DeployController extends Controller
     #[Override]
     public function options($actionID): array
     {
-        return [...parent::options($actionID), 'force'];
+        return [...parent::options($actionID), 'force', 'noWarm'];
     }
 }

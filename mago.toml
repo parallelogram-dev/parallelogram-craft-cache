@@ -1,7 +1,7 @@
 php-version = "8.3"
 
 [source]
-paths = ["src", "test"]
+paths = ["src", "test", "bin"]
 includes = ["vendor", "vendor/parallelogram/craft-kit/stubs"]
 excludes = ["vendor/craftcms/cms/src/Craft.php"]
 
@@ -95,6 +95,9 @@ ignore = [
     # PHPUnit bootstrap files and one test helper are glue that must touch
     # superglobals such as $_SERVER, which this config treats as undefined.
     { pattern = ".", in = ["test/bootstrap.php", "test/Craft/bootstrap.php"] },
+    # The warming render script is the same kind of glue: it sets $_SERVER
+    # and $_GET for the web request it boots Craft for.
+    { pattern = ".", in = ["bin/render-page.php"] },
 ]
 plugins = ["psl", "psr-container"]
 find-unused-definitions = true

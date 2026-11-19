@@ -16,3 +16,12 @@
 - The `p-cache/nginx` command prints the include that serves cached pages without PHP. By default it sets `$cache_path` for a shared Craft include; `--standalone` prints its own `location /` instead.
 - The `p-cache/deploy` command purges everything when the build stamp changes.
 - Turning caching off, disabling the plugin or uninstalling it deletes the cache.
+- Purged pages are warmed again after a change. Their URLs wait on a list, and one delayed refresh job warms each burst of purges.
+- Warming renders each page in its own PHP process that boots the site's web application for that URL, so pages are cached exactly as a visitor's request would cache them, without crawling over HTTP.
+- The `p-cache/warm` command warms every URL registered providers list (such as Parallelogram SEO's sitemap), or each site's live entries and categories. It takes `--site`, `--limit` and `--queue`. Utilities → Parallelogram Cache queues the same warm.
+- `p-cache/deploy` queues a warm after purging, unless given `--no-warm`.
+- Settings for warming: `refreshPurged`, `refreshDelay`, `warmBatchSize`, `warmTimeout` and `phpBinary`.
+
+### Fixed
+
+- Purged URLs for hosts on a non-standard port now read `host:port`, not the cache folder's `host_port`.

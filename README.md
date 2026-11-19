@@ -110,9 +110,20 @@ Run this as a deploy step:
 php craft p-cache/deploy
 ```
 
-It purges everything when the build stamp has changed since the last deploy, then records the new stamp. `--force` purges whatever the stamp says.
+It purges everything when the build stamp has changed since the last deploy, then records the new stamp and queues warming the cache again. `--force` purges whatever the stamp says, and `--no-warm` skips the warm.
 
 Console commands and the queue only know the web root when `CRAFT_WEB_ROOT` is set in `.env`. Without it, the plugin assumes `@root/web`.
+
+## Warming
+
+Pages are warmed by Craft itself, without crawling the site over HTTP. Each page is rendered in its own short-lived PHP process that boots the site's web application for a `GET` request to the URL, exactly as a visitor's request through the web server would. The plugin then caches it the usual way, with the same tags. Craft can only handle a web request properly inside its web application, which a queue worker isn't, and one process can only run one web application, hence a process per page.
+
+- **After a change:** the purged pages' files are deleted straight away, so the next visitor gets a fresh render. Their URLs go on a waiting list, and a refresh job warms them after **Refresh delay** seconds (10 by default). A burst of saves adds to the same list and is warmed by one job: only the first purge since the last job started queues a new one. Each job warms up to **Pages per warming job** URLs and queues another while URLs are still waiting.
+- **Everything:** `php craft p-cache/warm` renders every URL registered URL providers list, such as Parallelogram SEO's sitemap. Without a provider it uses each site's live entries and categories that have URLs. Pages that already have a current file are left alone. Options: `--site={handle}`, `--limit={n}`, and `--queue` to queue the warm instead of running it in the terminal. The command exits with an error when any page failed. Utilities → Parallelogram Cache queues the same warm, with progress in Craft's queue.
+
+A page is warmed for the scheme and host in its URL: a purged page for the one it was cached under, and a provider's URL as the provider lists it. Behind Cloudflare that's `https`, matching the cache path visitors get through `X-Forwarded-Proto`. A URL that isn't absolute `http` or `https` can't be warmed and is reported. If the site's base URL is `@web`, set the `@web` alias for console requests (for example in `config/general.php` from `PRIMARY_SITE_URL`), or URL providers may list relative URLs.
+
+Renders use the command-line PHP that runs the queue. When the queue runs inside the web server (Craft's automatic queue runner, under PHP-FPM), they fall back to `php` on the `PATH`; set **PHP binary** if that's the wrong one. A page that takes longer than **Render timeout** is stopped and reported. Failures are logged as warnings and don't stop the rest.
 
 ## Turning it off
 
@@ -133,6 +144,11 @@ All settings deploy with project config, or can be set in `config/p-cache.php`:
 | `maxAge` | `7` | Days before the sweep deletes a page. The sweep arrives in a later release. |
 | `stampVariable` | `VERSION` | The environment variable holding the build stamp. |
 | `bypassCookie` | `p-cache-bypass` | Name of the logged-in cookie. |
+| `refreshPurged` | `true` | Warm purged pages again after a change. |
+| `refreshDelay` | `10` | Seconds to wait after a purge before warming. |
+| `warmBatchSize` | `25` | Pages each warming job renders. |
+| `warmTimeout` | `60` | Seconds a page may take to render while warming. |
+| `phpBinary` | `''` | The PHP command-line binary for warming renders. Empty uses the running one, or `php` on the `PATH` under PHP-FPM. |
 
 URI patterns work as in Blitz, so they import unchanged:
 
