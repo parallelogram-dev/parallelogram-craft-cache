@@ -137,6 +137,15 @@
     code: true,
 }) }}
 
+{{ forms.textField({
+    label: 'Site URL for the command line'|t('p-cache'),
+    instructions: 'Used for @web when warming and sweeping from the command line, where there is no request to read it from. Takes an environment variable such as $DEFAULT_SITE_URL. Leave empty to use DEFAULT_SITE_URL, or the primary site URL when it is absolute.'|t('p-cache'),
+    name: 'warmBaseUrl',
+    value: settings.warmBaseUrl,
+    errors: settings.getErrors('warmBaseUrl'),
+    code: true,
+}) }}
+
 <hr>
 
 {{ forms.lightswitchField({

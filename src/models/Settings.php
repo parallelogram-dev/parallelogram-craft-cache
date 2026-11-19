@@ -119,6 +119,14 @@ final class Settings extends Model
     public string $stampVariable = 'VERSION';
 
     /**
+     * The site URL used for `@web` on the command line, where there's no
+     * request to read it from. Takes an environment variable such as
+     * `$DEFAULT_SITE_URL`. Empty uses `DEFAULT_SITE_URL` when it's set,
+     * otherwise the primary site's base URL when that's absolute.
+     */
+    public string $warmBaseUrl = '';
+
+    /**
      * How many pages each warming job renders before handing on to the next.
      */
     public int $warmBatchSize = 25;

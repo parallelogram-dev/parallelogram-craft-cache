@@ -10,6 +10,7 @@ use craft\controllers\PluginsController;
 use craft\events\PluginEvent;
 use craft\events\RegisterComponentTypesEvent;
 use craft\events\RegisterUrlRulesEvent;
+use craft\helpers\App;
 use craft\services\Plugins;
 use craft\services\Utilities;
 use craft\web\Response;
@@ -40,6 +41,8 @@ use yii\web\User;
 
 use function in_array;
 use function is_dir;
+use function is_string;
+use function rtrim;
 use function str_contains;
 
 /**
@@ -356,6 +359,35 @@ final class PluginTest extends TestCase
         Event::trigger(User::class, User::EVENT_AFTER_LOGOUT);
 
         static::assertSame(['1', 1], [$set, $response->getCookies()->get('p-cache-bypass')?->expire]);
+    }
+
+    /**
+     * On the command line, where `@web` has no request to come from, a fresh
+     * instance gives it the primary site's URL.
+     *
+     * @throws Throwable
+     */
+    #[Test]
+    public function setsWebForTheCommandLine(): void
+    {
+        $original = Plugin::getInstance();
+        $request  = Craft::$app->getRequest();
+        $web      = Craft::getAlias('@web', throwException: false);
+        $expected = rtrim((string) App::parseEnv('$PRIMARY_SITE_URL'), characters: '/');
+
+        Craft::setAlias('@web', path: null);
+        $request->setIsConsoleRequest(true);
+
+        try {
+            new Plugin('p-cache', Craft::$app);
+            $set = Craft::getAlias('@web', throwException: false);
+        } finally {
+            $request->setIsConsoleRequest(false);
+            Craft::setAlias('@web', is_string($web) ? $web : null);
+            Plugin::setInstance($original);
+        }
+
+        static::assertSame($expected, $set);
     }
 
     /**

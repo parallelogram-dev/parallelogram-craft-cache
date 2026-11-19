@@ -7,6 +7,8 @@
 - Front-end `GET` pages that return `200` with HTML are stored as static files under `cache/p-cache/{scheme}/{host}/{path}/`, written atomically and stamped with the build.
 - Each page records the cache tags it used while rendering. That includes those Craft collects for elements, element queries and replayed `{% cache %}` blocks, and those other Parallelogram plugins add through craft-kit.
 - Saving an element purges the pages carrying its tags. A global set save or `p::all` purges everything, and `p::site:{id}` purges one site. `EVENT_AFTER_PURGE` lists the URLs that went.
+- A relation field's query is tagged with its source element rather than Craft's tag for every element of its type, so saving an unrelated entry no longer purges every page that shows related entries or assets.
+- The `warmBaseUrl` setting gives `@web` a value on the command line (by default `DEFAULT_SITE_URL`, or the primary site's URL), so warming, sweeping and queue runners work for sites whose base URL is `@web` without extra config.
 - Query strings:
   - ignored tracking parameters still get the page's file
   - allowlisted parameters get their own variant, served by PHP

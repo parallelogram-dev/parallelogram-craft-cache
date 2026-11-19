@@ -20,6 +20,7 @@ use InvalidArgumentException;
 use Override;
 use parallelogram\cache\capture\CacheHeader;
 use parallelogram\cache\craft\BypassCookie;
+use parallelogram\cache\craft\ConsoleBaseUrl;
 use parallelogram\cache\craft\DynamicServices;
 use parallelogram\cache\craft\EdgePurges;
 use parallelogram\cache\craft\EdgeResponses;
@@ -27,6 +28,7 @@ use parallelogram\cache\craft\EdgeServices;
 use parallelogram\cache\craft\PageRequests;
 use parallelogram\cache\craft\Purges;
 use parallelogram\cache\craft\Refreshes;
+use parallelogram\cache\craft\RelationTags;
 use parallelogram\cache\craft\RequestReader;
 use parallelogram\cache\craft\Services;
 use parallelogram\cache\dynamic\FragmentRegistry;
@@ -186,6 +188,17 @@ final class Plugin extends BasePlugin
     public function init(): void
     {
         parent::init();
+
+        if ($this->getSettings()->enabled) {
+            RelationTags::register();
+        }
+
+        if (Craft::$app->getRequest()->getIsConsoleRequest()) {
+            Craft::$app->onInit(
+                /** @throws Exception|SiteNotFoundException */
+                fn(): ?string => ConsoleBaseUrl::fromSettings($this->getSettings()->warmBaseUrl),
+            );
+        }
 
         InvalidationEvents::listen(
             (new Purges(

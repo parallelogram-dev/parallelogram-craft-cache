@@ -45,6 +45,10 @@ Purges use Craft's own tags, so they cover what Craft's `{% cache %}` tag would.
 | A plugin invalidates `p::site:{id}` | Every page on that site. |
 | A plugin invalidates `p::nav:main` and similar | Pages that showed that menu, and the like. |
 
+Craft tags a query that names no section, entry type or field with `element::craft\elements\Entry::*`, which every entry save invalidates. A relation field's query (`entry.relatedProjects.all()`) is one of those, so on its own it would make a page purge whenever any entry is saved. While caching is on, the plugin tags a relation field's query with its source element instead (`element::{id}`): its results only change when that element is saved with different relations, and the related elements a template reads are tagged one by one already. This also applies to `{% cache %}` blocks and other plugins' tagged caches rendered on the same request.
+
+Other queries without a section or type, such as `craft.entries.all()` or `craft.entries.relatedTo(entry)`, keep the broad tag, since any new entry could appear in them. Give listings a `section()` or `type()` to keep their purges narrow. A relation field read only through `.count()` or `.exists()`, without showing the related elements, isn't purged when one of them is disabled or deleted.
+
 After each purge the plugin fires `Plugin::EVENT_AFTER_PURGE` with a `PagesPurgedEvent` listing the URLs that went, so they can be warmed again.
 
 ### Files
@@ -180,7 +184,7 @@ Pages are warmed by Craft itself, without crawling the site over HTTP. Each page
 - **After a change:** the purged pages' files are deleted straight away, so the next visitor gets a fresh render. Their URLs go on a waiting list, and a refresh job warms them after **Refresh delay** seconds (10 by default). A burst of saves adds to the same list and is warmed by one job: only the first purge since the last job started queues a new one. Each job warms up to **Pages per warming job** URLs and queues another while URLs are still waiting.
 - **Everything:** `php craft p-cache/warm` renders every URL registered URL providers list, such as Parallelogram SEO's sitemap. Without a provider it uses each site's live entries and categories that have URLs. Pages that already have a current file are left alone. Options: `--site={handle}`, `--limit={n}`, and `--queue` to queue the warm instead of running it in the terminal. The command exits with an error when any page failed. Utilities → Parallelogram Cache queues the same warm, with progress in Craft's queue.
 
-A page is warmed for the scheme and host in its URL: a purged page for the one it was cached under, and a provider's URL as the provider lists it. Behind Cloudflare that's `https`, matching the cache path visitors get through `X-Forwarded-Proto`. A URL that isn't absolute `http` or `https` can't be warmed and is reported. If the site's base URL is `@web`, set the `@web` alias for console requests (for example in `config/general.php` from `PRIMARY_SITE_URL`), or URL providers may list relative URLs.
+A page is warmed for the scheme and host in its URL: a purged page for the one it was cached under, and a provider's URL as the provider lists it. Behind Cloudflare that's `https`, matching the cache path visitors get through `X-Forwarded-Proto`. A URL that isn't absolute `http` or `https` can't be warmed and is reported. On the command line, where there's no request, the plugin sets `@web` from the `warmBaseUrl` setting (by default `DEFAULT_SITE_URL`) when nothing else has, so sites whose base URL is `@web` need no extra config.
 
 Renders use the command-line PHP that runs the queue. When the queue runs inside the web server (Craft's automatic queue runner, under PHP-FPM), they fall back to `php` on the `PATH`; set **PHP binary** if that's the wrong one. A page that takes longer than **Render timeout** is stopped and reported. Failures are logged as warnings and don't stop the rest.
 
@@ -360,6 +364,7 @@ All settings deploy with project config, or can be set in `config/p-cache.php`:
 | `refreshDelay` | `10` | Seconds to wait after a purge before warming. |
 | `warmBatchSize` | `25` | Pages each warming job renders. |
 | `warmTimeout` | `60` | Seconds a page may take to render while warming. |
+| `warmBaseUrl` | `''` | The URL used for `@web` on the command line (warming, sweeping, queue runners), where there's no request to read it from. Takes `$ENV_VAR`. Empty uses `DEFAULT_SITE_URL`, or the primary site's base URL when that's absolute. A web request's own `@web` is never changed. |
 | `phpBinary` | `''` | The PHP command-line binary for warming renders. Empty uses the running one, or `php` on the `PATH` under PHP-FPM. |
 | `edgeCaching` | `false` | Let Cloudflare keep cached pages at the edge, purged by tag. |
 | `cloudflareZoneId` | `''` | The zone ID, or `$CLOUDFLARE_ZONE_ID`. |
