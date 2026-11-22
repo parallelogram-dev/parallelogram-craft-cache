@@ -61,7 +61,7 @@ final class Settings extends Model
     public bool $enabled = true;
 
     /**
-     * URI patterns never cached, as `['siteUid' => '', 'pattern' => '…']`.
+     * URI patterns never cached, as `['siteUid' => '', 'pattern' => '…', 'kind' => 'wildcard']`.
      *
      * @var list<array<array-key, mixed>>
      */
@@ -76,12 +76,12 @@ final class Settings extends Model
     public array $ignoredParams = ['utm_*', 'gclid', 'fbclid'];
 
     /**
-     * URI patterns that may be cached, as `['siteUid' => '', 'pattern' => '…']`.
+     * URI patterns that may be cached, as rows like the excluded ones.
      * An empty site UID means every site; `*` matches every URI.
      *
      * @var list<array<array-key, mixed>>
      */
-    public array $includedUris = [['siteUid' => '', 'pattern' => '*']];
+    public array $includedUris = [['siteUid' => '', 'pattern' => '*', 'kind' => 'wildcard']];
 
     /**
      * How many days a cached page may live before the sweep deletes it.
@@ -202,6 +202,7 @@ final class Settings extends Model
             [['cacheFolder'], 'validateCacheFolder'],
             [['bypassCookie'], 'match', 'pattern' => '/^[A-Za-z0-9_-]+$/'],
             [['queryParams', 'ignoredParams'], 'filter', 'filter' => SettingsChecks::names(...)],
+            [['includedUris', 'excludedUris'], 'filter', 'filter' => UriRows::fromForm(...)],
             [['queryParams', 'ignoredParams', 'includedUris', 'excludedUris'], 'validateList'],
         ];
     }

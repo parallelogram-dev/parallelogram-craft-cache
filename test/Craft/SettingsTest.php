@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace parallelogram\cache\test\Craft;
 
 use parallelogram\cache\capture\UriPattern;
+use parallelogram\cache\capture\UriPatternKind;
 use parallelogram\cache\capture\UriRules;
 use parallelogram\cache\models\Settings;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -66,11 +67,29 @@ final class SettingsTest extends TestCase
 
         static::assertEquals(
             [
-                new UriRules([new UriPattern('*')], [new UriPattern('^admin', 's')]),
+                new UriRules(
+                    [new UriPattern('*', kind: UriPatternKind::Wildcard)],
+                    [new UriPattern('^admin', 's')],
+                ),
                 ['page'],
                 ['utm_*', 'gclid', 'fbclid'],
             ],
             [$settings->uriRules(), $settings->queryRules()->allowed, $settings->queryRules()->ignored],
+        );
+    }
+
+    #[Test]
+    public function readsUriRowsAsTheFormPostsThem(): void
+    {
+        $settings = new Settings();
+        $settings->setAttributes(
+            ['excludedUris' => ['form' => '1', 'wildcard' => [['siteUid' => '', 'pattern' => '/cart']]]],
+            safeOnly: false,
+        );
+
+        static::assertSame(
+            [true, [['siteUid' => '', 'pattern' => '/cart', 'kind' => 'wildcard']]],
+            [$settings->validate(), $settings->excludedUris],
         );
     }
 

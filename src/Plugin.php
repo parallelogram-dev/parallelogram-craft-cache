@@ -20,6 +20,7 @@ use InvalidArgumentException;
 use Override;
 use parallelogram\cache\capture\CacheHeader;
 use parallelogram\cache\craft\BypassCookie;
+use parallelogram\cache\craft\ConfigOverrides;
 use parallelogram\cache\craft\ConsoleBaseUrl;
 use parallelogram\cache\craft\DynamicServices;
 use parallelogram\cache\craft\EdgePurges;
@@ -39,8 +40,8 @@ use parallelogram\cache\purge\Purger;
 use parallelogram\cache\store\StorageException;
 use parallelogram\cache\twig\PCacheExtension;
 use parallelogram\cache\twig\PCacheVariable;
-use parallelogram\cache\utilities\DiagnosticsUtility;
-use parallelogram\cache\utilities\WarmUtility;
+use parallelogram\cache\utilities\CacheUtility;
+use parallelogram\craftkit\craft\cp\CpUi;
 use parallelogram\craftkit\craft\InvalidationEvents;
 use Random\RandomException;
 use Twig\Error\LoaderError;
@@ -193,6 +194,8 @@ final class Plugin extends BasePlugin
             RelationTags::register();
         }
 
+        CpUi::register($this);
+
         if (Craft::$app->getRequest()->getIsConsoleRequest()) {
             Craft::$app->onInit(
                 /** @throws Exception|SiteNotFoundException */
@@ -232,8 +235,7 @@ final class Plugin extends BasePlugin
             static function (
                 RegisterComponentTypesEvent $event,
             ): void {
-                $event->types[] = WarmUtility::class;
-                $event->types[] = DiagnosticsUtility::class;
+                $event->types[] = CacheUtility::class;
             },
         );
         Event::on(
@@ -299,6 +301,12 @@ final class Plugin extends BasePlugin
     #[Override]
     protected function settingsHtml(): ?string
     {
-        return self::view()->renderTemplate('p-cache/_settings', ['settings' => $this->getSettings()]);
+        return self::view()
+            ->renderTemplate('p-cache/_settings', [
+                'settings'   => $this->getSettings(),
+                'overrides'  => ConfigOverrides::names(),
+                'configFile' => ConfigOverrides::FILE,
+                'sites'      => Craft::$app->getSites()->getAllSites(),
+            ]);
     }
 }

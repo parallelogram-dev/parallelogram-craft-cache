@@ -28,8 +28,9 @@ final class SweepCheck
             return new Check(
                 $title,
                 CheckStatus::Warning,
-                'php craft p-cache/sweep has never run. Add it to cron every few minutes, so scheduled entries '
-                    . 'purge their pages when they go live or expire.',
+                'The sweep has never run. Add it to cron every few minutes, so scheduled entries purge their '
+                    . 'pages when they go live or expire.',
+                action: CheckAction::sweep(),
             );
         }
 
@@ -40,6 +41,7 @@ final class SweepCheck
                 $title,
                 CheckStatus::Warning,
                 "The sweep last ran {$when}. Check its cron job is still running.",
+                action: CheckAction::sweep(),
             )
             : new Check($title, CheckStatus::Ok, "The sweep last ran {$when}.");
     }

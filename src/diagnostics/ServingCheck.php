@@ -16,7 +16,7 @@ use function str_contains;
  */
 final class ServingCheck
 {
-    private const string TITLE = 'Serving';
+    public const string TITLE = 'Serving';
 
     public static function nothingCached(): Check
     {

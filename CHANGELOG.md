@@ -4,6 +4,10 @@
 
 ### Added
 
+- One **Cache** utility with three tabs. Warm and purge (counts, last warm, site choice, Warm now, Purge everything) is open to anyone with the utility's permission. Status (the diagnostics, with buttons that run the deploy purge or the sweep) and Server setup (the nginx snippets with Copy buttons, and whether nginx is serving cached pages) are for admins. It replaces the separate warm and diagnostics utilities; whoever had either of their permissions needs `utility:p-cache` instead.
+- Settings in tabs (General, Pages, Warming, Cloudflare), with technical options under Advanced, a switch beside Save. A setting that `config/p-cache.php` sets says so.
+- URI patterns are rows with a site picker. Plain wildcards (`/shop/*`, `/` for the home page) are the default; regular expressions, as imported from Blitz, have their own list under Advanced. Each row stores its `kind`, and rows without one are regular expressions.
+- Query parameters are entered as chips; the Cloudflare zone ID, API token and command-line site URL suggest environment variables; Cloudflare has a Test connection button.
 - Front-end `GET` pages that return `200` with HTML are stored as static files under `cache/p-cache/{scheme}/{host}/{path}/`, written atomically and stamped with the build.
 - Each page records the cache tags it used while rendering. That includes those Craft collects for elements, element queries and replayed `{% cache %}` blocks, and those other Parallelogram plugins add through craft-kit.
 - Saving an element purges the pages carrying its tags. A global set save or `p::all` purges everything, and `p::site:{id}` purges one site. `EVENT_AFTER_PURGE` lists the URLs that went.

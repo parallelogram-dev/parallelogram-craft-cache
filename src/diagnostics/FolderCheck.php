@@ -16,7 +16,7 @@ final class FolderCheck
         $title = 'Cache folder';
 
         if (FolderState::Off === $state) {
-            return new Check($title, CheckStatus::Info, 'Caching is turned off in the settings, so nothing is cached.');
+            return new Check($title, CheckStatus::Info, 'Caching is off, so nothing is cached.');
         }
 
         return FolderState::Writable === $state

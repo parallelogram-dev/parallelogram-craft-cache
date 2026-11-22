@@ -10,6 +10,7 @@ use parallelogram\cache\capture\PlannedPage;
 use parallelogram\cache\capture\QueryDecision;
 use parallelogram\cache\capture\QueryRules;
 use parallelogram\cache\capture\UriPattern;
+use parallelogram\cache\capture\UriPatternKind;
 use parallelogram\cache\capture\UriRules;
 use parallelogram\cache\support\Lists;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -30,6 +31,7 @@ use function sha1;
 #[UsesClass(QueryDecision::class)]
 #[UsesClass(QueryRules::class)]
 #[UsesClass(UriPattern::class)]
+#[UsesClass(UriPatternKind::class)]
 #[UsesClass(UriRules::class)]
 #[UsesClass(Lists::class)]
 #[Group('unit')]
