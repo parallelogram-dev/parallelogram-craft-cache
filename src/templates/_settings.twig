@@ -15,7 +15,7 @@
     'p-cache-pages': { label: 'Pages'|t('p-cache') },
     'p-cache-warming': { label: 'Warming'|t('p-cache') },
     'p-cache-cloudflare': { label: 'Cloudflare'|t('p-cache') },
-}, null, { pane: false, label: 'Settings'|t('app') }) }}
+}, null, { label: 'Settings'|t('app') }) }}
 
 <div id="p-cache-general" class="p-cache-tab">
     {{ forms.lightswitchField({
@@ -268,7 +268,6 @@
 {% endjs %}
 
 {% css %}
-    .p-cache-tab { margin-top: 24px; }
     .p-cache-subhead { margin: 16px 0 8px; display: flex; gap: 4px; align-items: center; }
     .p-cache-edge-status { display: flex; gap: 8px; align-items: center; }
     .p-cache-test-result { margin-left: 8px; }

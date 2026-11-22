@@ -2,20 +2,21 @@
 {% import '_pk/macros' as pk %}
 {{ pk.assets() }}
 
-{% if not enabled %}
-    <p class="warning with-icon">
-        {{ offInFile
-            ? 'Caching is off in this environment, as set in {file}.'|t('p-cache', { file: configFile })
-            : 'Caching is off in the plugin settings.'|t('p-cache') }}
-    </p>
-{% endif %}
 
 {% if admin %}
     {{ pk.tabs({
         'p-cache-warm': { label: 'Warm and purge'|t('p-cache') },
         'p-cache-status': { label: 'Status'|t('p-cache') },
         'p-cache-server': { label: 'Server setup'|t('p-cache') },
-    }, null, { pane: false, label: 'Cache'|t('p-cache') }) }}
+    }, null, { label: 'Cache'|t('p-cache') }) }}
+{% endif %}
+
+{% if not enabled %}
+    <p class="warning with-icon">
+        {{ offInFile
+            ? 'Caching is off in this environment, as set in {file}.'|t('p-cache', { file: configFile })
+            : 'Caching is off in the plugin settings.'|t('p-cache') }}
+    </p>
 {% endif %}
 
 <div id="p-cache-warm" class="p-cache-panel">
@@ -128,7 +129,6 @@
 {% endif %}
 
 {% css %}
-    .p-cache-panel { margin-top: var(--m, 24px); }
     .p-cache-actions { gap: 8px; align-items: center; }
     .p-cache-check-action { margin-top: 8px; display: flex; gap: 8px; align-items: center; }
     .p-cache-snippet { margin-top: 16px; }
