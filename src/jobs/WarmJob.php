@@ -7,12 +7,15 @@ namespace parallelogram\cache\jobs;
 use Craft;
 use craft\base\Batchable;
 use craft\queue\BaseBatchedJob;
+use DateTimeImmutable;
 use Override;
+use parallelogram\cache\craft\DbSweepState;
 use parallelogram\cache\craft\UrlBatch;
 use parallelogram\cache\craft\WarmServices;
 use parallelogram\cache\craft\WarmUrls;
 use parallelogram\cache\Plugin;
 use parallelogram\cache\warm\WarmStatus;
+use yii\db\Exception;
 
 use function is_string;
 
@@ -26,6 +29,11 @@ use function is_string;
  */
 final class WarmJob extends BaseBatchedJob
 {
+    /**
+     * The name the time of the last finished warm is kept under.
+     */
+    public const string LAST_RUN = 'warm';
+
     /**
      * The most URLs to warm; 0 for all of them.
      */
@@ -54,6 +62,17 @@ final class WarmJob extends BaseBatchedJob
         if (WarmStatus::Failed === $outcome->status) {
             Craft::warning("Couldn't warm {$url}: {$outcome->detail}", __METHOD__);
         }
+    }
+
+    /**
+     * Records when warming last finished, for the Cache utility.
+     *
+     * @throws Exception When the time can't be saved.
+     */
+    #[Override]
+    protected function after(): void
+    {
+        (new DbSweepState())->set(self::LAST_RUN, new DateTimeImmutable());
     }
 
     #[Override]

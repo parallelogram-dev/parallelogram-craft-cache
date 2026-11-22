@@ -9,30 +9,42 @@ use craft\elements\User;
 use craft\web\View;
 use Override;
 use parallelogram\cache\craft\Services;
+use parallelogram\cache\test\Trait\RendersPagesTrait;
 use parallelogram\cache\test\Trait\UsesCraftAppTrait;
-use parallelogram\cache\utilities\DiagnosticsUtility;
+use parallelogram\cache\utilities\CacheUtility;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Throwable;
+use yii\base\InvalidValueException;
 
 use function str_contains;
 
 /**
- * Utilities → Cache diagnostics, rendered in the control panel with nothing
- * cached (so no page is requested over HTTP).
+ * Utilities → Cache, rendered in the control panel with nothing cached (so
+ * no page is requested over HTTP).
  *
  * @internal
  */
-#[CoversClass(DiagnosticsUtility::class)]
+#[CoversClass(CacheUtility::class)]
 #[Group('integration')]
 #[Group('craft')]
-final class DiagnosticsUtilityTest extends TestCase
+final class CacheUtilityTest extends TestCase
 {
+    use RendersPagesTrait;
     use UsesCraftAppTrait;
 
     private string $templateMode = View::TEMPLATE_MODE_SITE;
+
+    /**
+     * @throws InvalidValueException
+     */
+    private static function signInAsAdmin(): void
+    {
+        $user = User::find()->admin(true)->one();
+        Craft::$app->getUser()->setIdentity($user instanceof User ? $user : null);
+    }
 
     private static function view(): View
     {
@@ -45,8 +57,8 @@ final class DiagnosticsUtilityTest extends TestCase
     public function describesItself(): void
     {
         static::assertSame(
-            ['Cache diagnostics', 'stethoscope', 'p-cache-diagnostics'],
-            [DiagnosticsUtility::displayName(), DiagnosticsUtility::icon(), DiagnosticsUtility::id()],
+            ['Cache', 'bolt', 'p-cache'],
+            [CacheUtility::displayName(), CacheUtility::icon(), CacheUtility::id()],
         );
     }
 
@@ -54,17 +66,17 @@ final class DiagnosticsUtilityTest extends TestCase
      * @throws Throwable
      */
     #[Test]
-    public function showsAdminsTheChecksAndTheNginxInclude(): void
+    public function showsAdminsTheStatusAndServerSetupToo(): void
     {
-        $user = User::find()->admin(true)->one();
-        Craft::$app->getUser()->setIdentity($user instanceof User ? $user : null);
+        self::signInAsAdmin();
 
-        $html = DiagnosticsUtility::contentHtml();
+        $html = CacheUtility::contentHtml();
 
-        static::assertSame([true, true, true], [
+        static::assertSame([true, true, true, true], [
+            str_contains($html, 'p-cache/utility/warm'),
             str_contains($html, 'data-status="info"'),
             str_contains($html, 'map $uri $p_cache_hit'),
-            str_contains($html, 'p-cache-bypass'),
+            str_contains($html, 'nginx isn’t serving cached pages yet'),
         ]);
     }
 
@@ -72,11 +84,17 @@ final class DiagnosticsUtilityTest extends TestCase
      * @throws Throwable
      */
     #[Test]
-    public function showsOthersNoChecks(): void
+    public function showsOthersOnlyWarmingAndPurging(): void
     {
         Craft::$app->getUser()->setIdentity(null);
 
-        static::assertStringContainsString('Only admins', DiagnosticsUtility::contentHtml());
+        $html = CacheUtility::contentHtml();
+
+        static::assertSame([true, true, false], [
+            str_contains($html, 'p-cache/utility/warm'),
+            str_contains($html, 'p-cache/utility/purge'),
+            str_contains($html, 'p-cache-status'),
+        ]);
     }
 
     /**
@@ -86,6 +104,7 @@ final class DiagnosticsUtilityTest extends TestCase
     protected function setUp(): void
     {
         $this->setUpCraft();
+        self::prepareWebRoot($this->webRoot);
         Services::index()->clear();
         $this->templateMode = self::view()->getTemplateMode();
         self::view()->setTemplateMode(View::TEMPLATE_MODE_CP);

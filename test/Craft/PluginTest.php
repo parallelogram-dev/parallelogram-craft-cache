@@ -26,10 +26,10 @@ use parallelogram\cache\events\RegisterFragmentsEvent;
 use parallelogram\cache\index\CachedPage;
 use parallelogram\cache\Plugin;
 use parallelogram\cache\support\Row;
+use parallelogram\cache\test\Trait\RendersPagesTrait;
 use parallelogram\cache\test\Trait\StubsRequestsTrait;
 use parallelogram\cache\test\Trait\UsesCraftAppTrait;
-use parallelogram\cache\utilities\DiagnosticsUtility;
-use parallelogram\cache\utilities\WarmUtility;
+use parallelogram\cache\utilities\CacheUtility;
 use parallelogram\craftkit\craft\CraftInvalidator;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -39,7 +39,6 @@ use Throwable;
 use yii\base\Event;
 use yii\web\User;
 
-use function in_array;
 use function is_dir;
 use function is_string;
 use function rtrim;
@@ -55,6 +54,7 @@ use function str_contains;
 final class PluginTest extends TestCase
 {
     use StubsRequestsTrait;
+    use RendersPagesTrait;
     use UsesCraftAppTrait;
 
     /**
@@ -87,10 +87,7 @@ final class PluginTest extends TestCase
 
         Event::trigger(Utilities::class, Utilities::EVENT_REGISTER_UTILITIES, $event);
 
-        static::assertSame([true, true], [
-            in_array(WarmUtility::class, $event->types, strict: true),
-            in_array(DiagnosticsUtility::class, $event->types, strict: true),
-        ]);
+        static::assertContains(CacheUtility::class, $event->types);
     }
 
     /**
@@ -280,6 +277,7 @@ final class PluginTest extends TestCase
     #[Test]
     public function rendersItsSettings(): void
     {
+        self::prepareWebRoot($this->webRoot);
         $view = Craft::$app->getView();
         static::assertInstanceOf(View::class, $view);
         $view->setTemplateMode(View::TEMPLATE_MODE_CP);
@@ -290,7 +288,16 @@ final class PluginTest extends TestCase
             ->getBehavior(TemplateResponseBehavior::NAME);
         static::assertInstanceOf(TemplateResponseBehavior::class, $behavior);
 
-        static::assertStringContainsString('cacheFolder', Row::string($behavior->variables, key: 'settingsHtml'));
+        $html = Row::string($behavior->variables, key: 'settingsHtml');
+
+        static::assertSame(
+            [true, true, true],
+            [
+                str_contains($html, 'cacheFolder'),
+                str_contains($html, 'includedUris][form]'),
+                str_contains($html, 'data-p-cache-test'),
+            ],
+        );
     }
 
     /**

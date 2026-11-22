@@ -6,7 +6,8 @@ namespace parallelogram\cache\diagnostics;
 
 /**
  * One line of the diagnostics page: what was checked, how it came out, what
- * that means, and any examples worth listing.
+ * that means, any examples worth listing, and what fixes it from the
+ * control panel.
  *
  * @api
  */
@@ -20,5 +21,6 @@ final readonly class Check
         public CheckStatus $status,
         public string $message,
         public array $details = [],
+        public ?CheckAction $action = null,
     ) {}
 }

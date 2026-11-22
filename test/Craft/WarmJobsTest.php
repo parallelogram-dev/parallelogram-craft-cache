@@ -10,6 +10,7 @@ use craft\db\Table;
 use craft\queue\QueueInterface;
 use Override;
 use parallelogram\cache\craft\DbPendingUrls;
+use parallelogram\cache\craft\DbSweepState;
 use parallelogram\cache\craft\Refreshes;
 use parallelogram\cache\craft\UrlBatch;
 use parallelogram\cache\craft\WarmServices;
@@ -77,6 +78,17 @@ final class WarmJobsTest extends TestCase
         WarmJob::warmOne(42);
 
         static::assertFalse(is_file($this->homeFile()));
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function recordsWhenWarmingFinished(): void
+    {
+        (new WarmJob(['urls' => []]))->execute($this->createStub(QueueInterface::class));
+
+        static::assertNotNull((new DbSweepState())->get(WarmJob::LAST_RUN));
     }
 
     /**

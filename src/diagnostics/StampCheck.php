@@ -26,7 +26,8 @@ final class StampCheck
                 $title,
                 CheckStatus::Error,
                 "Pages from an earlier build are still cached ({$stale} of {$sampled} sampled), and nginx serves "
-                    . "them as they are. Run php craft p-cache/deploy as a deploy step (build {$current}).",
+                    . "them as they are. Purge them as a deploy step (build {$current}).",
+                action: CheckAction::deploy(),
             );
         }
 
@@ -34,8 +35,9 @@ final class StampCheck
             ? new Check(
                 $title,
                 CheckStatus::Warning,
-                "p-cache/deploy has never run here. Run it as a deploy step, so a new build (now {$current}) "
+                "The deploy purge has never run here. Run it as a deploy step, so a new build (now {$current}) "
                     . 'purges the pages of the last one.',
+                action: CheckAction::deploy(),
             )
             : new Check($title, CheckStatus::Ok, "Cached pages belong to build {$current}.");
     }

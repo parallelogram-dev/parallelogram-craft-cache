@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace parallelogram\cache\test\Unit\capture;
 
 use parallelogram\cache\capture\UriPattern;
+use parallelogram\cache\capture\UriPatternKind;
 use parallelogram\cache\capture\UriRules;
 use parallelogram\cache\support\Lists;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -18,6 +19,7 @@ use PHPUnit\Framework\TestCase;
  */
 #[CoversClass(UriRules::class)]
 #[UsesClass(UriPattern::class)]
+#[UsesClass(UriPatternKind::class)]
 #[UsesClass(Lists::class)]
 #[Group('unit')]
 final class UriRulesTest extends TestCase

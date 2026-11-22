@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace parallelogram\cache\test\Unit\models;
 
 use parallelogram\cache\capture\UriPattern;
+use parallelogram\cache\capture\UriPatternKind;
 use parallelogram\cache\models\SettingsChecks;
 use parallelogram\cache\support\Row;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -19,6 +20,7 @@ use PHPUnit\Framework\TestCase;
  */
 #[CoversClass(SettingsChecks::class)]
 #[UsesClass(UriPattern::class)]
+#[UsesClass(UriPatternKind::class)]
 #[UsesClass(Row::class)]
 #[Group('unit')]
 final class SettingsChecksTest extends TestCase
@@ -58,11 +60,16 @@ final class SettingsChecksTest extends TestCase
     public function readsPatternsFromSettingsRowsSkippingEmptyOnes(): void
     {
         static::assertEquals(
-            [new UriPattern('^news', 'abc'), new UriPattern('*')],
+            [
+                new UriPattern('^news', 'abc'),
+                new UriPattern('*'),
+                new UriPattern('/shop/*', kind: UriPatternKind::Wildcard),
+            ],
             SettingsChecks::patterns([
                 ['siteUid' => 'abc', 'pattern' => ' ^news '],
                 ['pattern' => ''],
-                ['siteUid' => 5, 'pattern' => '*'],
+                ['siteUid' => 5, 'pattern' => '*', 'kind' => 'nonsense'],
+                ['pattern' => '/shop/*', 'kind' => 'wildcard'],
             ]),
         );
     }
@@ -80,8 +87,13 @@ final class SettingsChecksTest extends TestCase
     public function reportsPatternsThatDontCompile(): void
     {
         static::assertSame(
-            ["“news(” isn't a valid regular expression."],
-            SettingsChecks::patternErrors([['pattern' => 'news('], ['pattern' => 'news']]),
+            ["“news(” isn't a valid regular expression.", "“/\xff” isn't a valid page address."],
+            SettingsChecks::patternErrors([
+                ['pattern' => 'news('],
+                ['pattern' => 'news'],
+                ['pattern' => '/news(', 'kind' => 'wildcard'],
+                ['pattern' => "/\xff", 'kind' => 'wildcard'],
+            ]),
         );
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace parallelogram\cache\models;
 
 use parallelogram\cache\capture\UriPattern;
+use parallelogram\cache\capture\UriPatternKind;
 use parallelogram\cache\support\Row;
 
 use function array_filter;
@@ -79,18 +80,21 @@ final class SettingsChecks
     {
         $invalid = array_filter(
             self::patterns($rows),
-            static fn(UriPattern $pattern): bool => ! UriPattern::compiles($pattern->pattern),
+            static fn(UriPattern $pattern): bool => ! UriPattern::compiles($pattern->pattern, $pattern->kind),
         );
 
         return array_values(array_map(
-            static fn(UriPattern $pattern): string => "“{$pattern->pattern}” isn't a valid regular expression.",
+            static fn(UriPattern $pattern): string => UriPatternKind::Regex === $pattern->kind
+                ? "“{$pattern->pattern}” isn't a valid regular expression."
+                : "“{$pattern->pattern}” isn't a valid page address.",
             $invalid,
         ));
     }
 
     /**
-     * The URI patterns in settings rows (`siteUid`, `pattern`), skipping empty
-     * ones.
+     * The URI patterns in settings rows (`siteUid`, `pattern`, `kind`),
+     * skipping empty ones. Rows without a kind, as Blitz imported them, are
+     * regular expressions.
      *
      * @param list<array<array-key, mixed>> $rows
      *
@@ -108,7 +112,8 @@ final class SettingsChecks
                 continue;
             }
 
-            $patterns[] = new UriPattern($pattern, $siteUid);
+            $kind       = UriPatternKind::tryFrom(Row::string($row, key: 'kind')) ?? UriPatternKind::Regex;
+            $patterns[] = new UriPattern($pattern, $siteUid, $kind);
         }
 
         return $patterns;

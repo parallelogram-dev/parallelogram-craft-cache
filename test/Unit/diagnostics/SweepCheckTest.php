@@ -6,12 +6,14 @@ namespace parallelogram\cache\test\Unit\diagnostics;
 
 use DateTimeImmutable;
 use parallelogram\cache\diagnostics\Check;
+use parallelogram\cache\diagnostics\CheckAction;
 use parallelogram\cache\diagnostics\CheckStatus;
 use parallelogram\cache\diagnostics\SweepCheck;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -19,6 +21,7 @@ use PHPUnit\Framework\TestCase;
  */
 #[CoversClass(SweepCheck::class)]
 #[CoversClass(Check::class)]
+#[UsesClass(CheckAction::class)]
 #[Group('unit')]
 final class SweepCheckTest extends TestCase
 {

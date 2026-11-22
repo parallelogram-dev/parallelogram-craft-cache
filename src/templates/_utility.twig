@@ -1,10 +1,136 @@
-<form method="post" accept-charset="UTF-8">
-    {{ csrfInput() }}
-    {{ actionInput('p-cache/utility/warm') }}
-    <p class="instructions">{{ 'Renders every page the sitemap lists (or every live entry and category, without Parallelogram SEO) so visitors get cached pages straight away. Pages that are already cached are left alone; progress shows in the queue.'|t('p-cache') }}</p>
-    <button type="submit" class="btn submit">{{ 'Warm the cache'|t('p-cache') }}</button>
-</form>
+{% import '_includes/forms' as forms %}
+{% import '_pk/macros' as pk %}
+{{ pk.assets() }}
 
-<hr>
+{% if not enabled %}
+    <p class="warning with-icon">
+        {{ offInFile
+            ? 'Caching is off in this environment, as set in {file}.'|t('p-cache', { file: configFile })
+            : 'Caching is off in the plugin settings.'|t('p-cache') }}
+    </p>
+{% endif %}
 
-<p class="light">{{ 'On a server, php craft p-cache/warm does the same with progress in the terminal, and php craft p-cache/deploy warms after a deploy.'|t('p-cache') }}</p>
+{% if admin %}
+    {{ pk.tabs({
+        'p-cache-warm': { label: 'Warm and purge'|t('p-cache') },
+        'p-cache-status': { label: 'Status'|t('p-cache') },
+        'p-cache-server': { label: 'Server setup'|t('p-cache') },
+    }, null, { pane: false, label: 'Cache'|t('p-cache') }) }}
+{% endif %}
+
+<div id="p-cache-warm" class="p-cache-panel">
+    {% set total = pages|reduce((sum, count) => sum + count, 0) %}
+    <p>
+        {{ pk.count(total, 0, { one: 'page cached'|t('p-cache'), many: 'pages cached'|t('p-cache'), empty: 'Nothing is cached yet'|t('p-cache') }) }}
+        {% if pages|length > 1 %}
+            <span class="light">({% for site, count in pages %}{{ site }}: {{ count }}{{ not loop.last ? ', ' }}{% endfor %})</span>
+        {% endif %}
+    </p>
+    <p class="light">
+        {{ lastWarm
+            ? 'Last warmed {when}.'|t('p-cache', { when: lastWarm|datetime('short') })
+            : 'Not warmed from here yet.'|t('p-cache') }}
+    </p>
+
+    <form method="post" accept-charset="UTF-8" class="p-cache-actions flex">
+        {{ csrfInput() }}
+        {% if sites|length > 1 %}
+            <div class="select">
+                <select name="siteId" aria-label="{{ 'Site'|t('app') }}">
+                    <option value="">{{ 'All sites'|t('p-cache') }}</option>
+                    {% for site in sites %}
+                        <option value="{{ site.id }}">{{ site.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        {% endif %}
+        <button type="submit" class="btn submit" name="action" value="p-cache/utility/warm">{{ 'Warm now'|t('p-cache') }}</button>
+        <button type="submit" class="btn" name="action" value="p-cache/utility/purge"
+            onclick="return confirm('{{ 'Delete every cached page? Visitors get freshly rendered pages until they’re cached again.'|t('p-cache')|e('js') }}')">{{ 'Purge everything'|t('p-cache') }}</button>
+        {{ pk.info('Warming renders every page the sitemap lists (or every live entry and category) so visitors get cached pages straight away. Pages already cached are left alone; progress shows in the queue. On a server, php craft p-cache/warm does the same.'|t('p-cache')) }}
+    </form>
+</div>
+
+{% if admin %}
+    <div id="p-cache-status" class="p-cache-panel hidden">
+        {% set colours = { ok: 'green', warning: 'orange', error: 'red', info: 'light' } %}
+        <table class="data fullwidth p-cache-checks">
+            <tbody>
+            {% for check in checks %}
+                <tr data-status="{{ check.status.value }}">
+                    <th scope="row"><span class="status {{ colours[check.status.value] }}"></span>{{ check.title|t('p-cache') }}</th>
+                    <td>
+                        {{ check.message }}
+                        {% if check.details %}
+                            <ul class="bullets">
+                                {% for detail in check.details %}<li>{{ detail }}</li>{% endfor %}
+                            </ul>
+                        {% endif %}
+                        {% if check.action %}
+                            <form method="post" accept-charset="UTF-8" class="p-cache-check-action">
+                                {{ csrfInput() }}
+                                {{ actionInput(check.action.route) }}
+                                <button type="submit" class="btn small">{{ check.action.label|t('p-cache') }}</button>
+                                <code class="light smalltext">{{ check.action.command }}</code>
+                            </form>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            <tr data-status="info">
+                <th scope="row"><span class="status light"></span>{{ 'Editors'|t('p-cache') }}</th>
+                <td>
+                    {{ 'Signed-in editors always see fresh pages.'|t('p-cache') }}
+                    {{ pk.info('Signing in sets the {cookie} cookie and signing out clears it. While a visitor has it, nginx and PHP skip the cache, with X-P-Cache: bypass on each page.'|t('p-cache', { cookie: cookie })) }}
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div id="p-cache-server" class="p-cache-panel hidden">
+        <p class="{{ nginxInUse ? 'success' : 'light' }}">
+            {{ nginxInUse
+                ? 'The server is using these: nginx sent a cached page without PHP.'|t('p-cache')
+                : 'nginx isn’t serving cached pages yet; PHP does until these are installed.'|t('p-cache') }}
+        </p>
+        <details class="p-cache-server">
+            <summary>{{ 'Server setup (for developers)'|t('p-cache') }}</summary>
+
+            {% for snippet in [
+                { id: 'p-cache-http', text: http, rows: 7, intro: 'Put this map in the http block once per server (for example /etc/nginx/conf.d/p-cache.conf). It marks pages nginx sends from the cache with X-P-Cache: hit (nginx).'|t('p-cache') },
+                { id: 'p-cache-shared', text: shared, rows: 22, intro: 'Include this in the site’s server block, after a shared Craft include that serves $cache_path first:'|t('p-cache') },
+                { id: 'p-cache-standalone', text: standalone, rows: 24, intro: 'Or, for a site without one, this standalone form with its own location block:'|t('p-cache') },
+            ] %}
+                <div class="p-cache-snippet">
+                    <div class="flex">
+                        <p class="flex-grow">{{ snippet.intro }}</p>
+                        <button type="button" class="btn small" data-p-cache-copy="#{{ snippet.id }}">{{ 'Copy'|t('app') }}</button>
+                    </div>
+                    <textarea id="{{ snippet.id }}" class="text fullwidth code" rows="{{ snippet.rows }}" readonly>{{ snippet.text }}</textarea>
+                </div>
+            {% endfor %}
+            <p class="light">{{ 'php craft p-cache/nginx prints the same, with --http for the map and --standalone for the second form. Reload nginx after installing them.'|t('p-cache') }}</p>
+        </details>
+    </div>
+
+    {% js %}
+        document.querySelectorAll('[data-p-cache-copy]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var field = document.querySelector(button.dataset.pCacheCopy);
+                field.select();
+                (navigator.clipboard ? navigator.clipboard.writeText(field.value) : Promise.reject())
+                    .catch(function () { document.execCommand('copy'); })
+                    .finally(function () { Craft.cp.displayNotice(Craft.t('p-cache', 'Copied.')); });
+            });
+        });
+    {% endjs %}
+{% endif %}
+
+{% css %}
+    .p-cache-panel { margin-top: var(--m, 24px); }
+    .p-cache-actions { gap: 8px; align-items: center; }
+    .p-cache-check-action { margin-top: 8px; display: flex; gap: 8px; align-items: center; }
+    .p-cache-snippet { margin-top: 16px; }
+    .p-cache-server summary { cursor: pointer; font-weight: 600; }
+{% endcss %}
