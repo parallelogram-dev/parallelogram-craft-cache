@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 - 2026-11-23
+
+### Fixed
+
+- The edge caching nginx include raises nginx's FastCGI buffers (`fastcgi_buffer_size 32k; fastcgi_buffers 16 16k;`). A page's `Cache-Tag` header can reach Cloudflare's 16 KB limit, and with the default 4 or 8 KB buffer nginx answered 502 for pages with many tags, such as one showing a few hundred images.
+
 ## 0.1.0 - 2026-11-23
 
 ### Added

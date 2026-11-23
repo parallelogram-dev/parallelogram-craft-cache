@@ -2,7 +2,7 @@
 
 Full-page static caching for Craft CMS 5. Each page is stored as a plain HTML file that nginx serves without starting PHP, and is deleted the moment anything it used changes.
 
-> **Status:** 0.1.0 in development. This release covers storing, tagging and purging pages, the bypass cookie, the nginx include, warming, the dynamic-content endpoint, the sweep command and diagnostics. Cloudflare edge caching follows.
+> **Status:** 0.1.x, in an extended pilot. It covers storing, tagging and purging pages, the bypass cookie, the nginx include, warming, the dynamic-content endpoint, the sweep command, diagnostics and Cloudflare edge caching.
 
 ## Requirements
 
@@ -334,7 +334,7 @@ Browsers never keep it (`max-age=0`), so a purge reaches every visitor on their 
 
 **Tags.** Each page carries `{prefix}-all`, `{prefix}-site-{id}`, and one tag per tag it used while rendering: `{prefix}-` and the first 16 hex characters of the tag's SHA-1. Craft's tags contain backslashes and can be long, while Cloudflare wants short printable ASCII without spaces and limits the `Cache-Tag` header to 16 KB ([purge by tags](https://developers.cloudflare.com/cache/how-to/purge-cache/purge-by-tags/)). Tags that don't fit are left off; the page's URL is purged as well, so it can't go stale. Cloudflare strips `Cache-Tag` before responses reach visitors. Give each install that shares a zone (staging and production, say) its own `edgeTagPrefix`.
 
-**nginx.** nginx can't read a page's tags, so with edge caching on, `p-cache/nginx` prints an include that sends every request to PHP, which answers cached pages from their files with their headers. Edge misses are rare (once per page, per Cloudflare location, per `s-maxage`), so this costs little. Regenerate the include whenever edge caching is turned on or off.
+**nginx.** nginx can't read a page's tags, so with edge caching on, `p-cache/nginx` prints an include that sends every request to PHP, which answers cached pages from their files with their headers. Edge misses are rare (once per page, per Cloudflare location, per `s-maxage`), so this costs little. Regenerate the include whenever edge caching is turned on or off. The edge include also raises nginx's FastCGI buffers (`fastcgi_buffer_size 32k; fastcgi_buffers 16 16k;`): a page's `Cache-Tag` can reach Cloudflare's 16 KB limit, and nginx answers 502 when PHP's headers don't fit its default 4 or 8 KB buffer. Remove any `fastcgi_buffer_size` or `fastcgi_buffers` of your own from the same block, since nginx refuses a directive set twice.
 
 **Purges.** After pages are purged from the cache folder, their edge tags and URLs wait in a table, and one delayed job (5 seconds) sends them to Cloudflare's purge API, 100 at a time. A save never waits on Cloudflare, and a burst of saves goes in as few requests as possible. A purge of everything becomes the `{prefix}-all` tag alone. A request that's rate limited or fails on Cloudflare's side is tried again up to three times, waiting as `Retry-After` asks; a job that still fails is retried by the queue, up to five attempts, and what wasn't purged stays waiting. `p-cache/deploy` purges `{prefix}-all` too. Until a failed purge goes through, Cloudflare serves the old page for at most `edgeMaxAge` seconds.
 
