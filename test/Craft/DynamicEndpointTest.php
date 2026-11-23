@@ -186,14 +186,14 @@ final class DynamicEndpointTest extends TestCase
     }
 
     #[Test]
-    public function logsAWarningForAPageCachedWithAToken(): void
+    public function logsAWarningForAPageRefusedForItsToken(): void
     {
-        DynamicServices::warnings()->check(
+        DynamicServices::warnings()->allows(
             'https://a/contact',
             html: '<input name="' . DynamicServices::csrfParam() . '" value="x">',
         );
 
-        static::assertTrue(self::logged('https://a/contact was cached with a CSRF token in it'));
+        static::assertTrue(self::logged("https://a/contact wasn't cached: it holds a CSRF token"));
     }
 
     /**

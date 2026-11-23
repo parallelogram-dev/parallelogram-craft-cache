@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.2 - 2026-11-24
+
+### Fixed
+
+- A page holding a real CSRF token, or whose response says `Cache-Control: no-store`, `no-cache` or `private`, is no longer cached; a warning names the URL. Before, the page was cached with one visitor's token, a warning was logged, and its forms failed for everyone else (Freeform and Formie forms included).
+
+### Added
+
+- The filling script is added to every site page Craft renders, and fills Craft's `<craft-csrf-input>` elements (written when `asyncCsrfInputs` is on) as well as the plugin's placeholders. It keeps watching the page, so forms that arrive later, such as on a page a router swaps in, get the visitor's token too. Turning on `asyncCsrfInputs` is now the way to keep form pages cached.
+- Placeholders are marked `loading` while their request is out.
+
 ## 0.1.1 - 2026-11-23
 
 ### Fixed

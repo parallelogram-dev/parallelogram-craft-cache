@@ -89,6 +89,60 @@ final class CaptureTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function refusesAPageWhoseResponseSaysNotToStoreIt(): void
+    {
+        $capture = $this->capture();
+        $capture->begin(new PlannedPage('https/a/form/index.html', 'https://a/form'), siteId: 1);
+
+        $response = self::response(200, type: 'text/html', content: '<p>Hi</p>');
+        $response->getHeaders()->set('Cache-Control', value: 'no-cache, no-store, must-revalidate');
+        $response->getHeaders()->add('Cache-Control', value: 'post-check=0, pre-check=0');
+
+        static::assertSame(
+            [
+                false,
+                [],
+                [
+                    "https://a/form wasn't cached: its response says “Cache-Control: no-cache, no-store, must-revalidate, post-check=0, pre-check=0”.",
+                ],
+            ],
+            [$capture->finish($response), $this->files->files, $this->warnings],
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function refusesAPageWithARealCsrfTokenAndWarnsAboutIt(): void
+    {
+        $capture = $this->capture();
+        $capture->begin(new PlannedPage('https/a/contact/index.html', 'https://a/contact'), siteId: 1);
+
+        $response = self::response(
+            200,
+            type: 'text/html',
+            content: '<form><input type="hidden" name="CRAFT_CSRF_TOKEN" value="abc123"></form>',
+        );
+        $stored = $capture->finish($response);
+
+        static::assertSame(
+            [false, [], null, null, 1, true],
+            [
+                $stored,
+                $this->files->files,
+                $response->getHeaders()->get('X-P-Cache'),
+                $capture->storedTags(),
+                count($this->warnings),
+                str_contains($this->warnings[0] ?? '', 'https://a/contact'),
+            ],
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function remembersTheTagsOfThePageItStoredUntilTheNextBegins(): void
     {
         $capture = $this->capture();
@@ -127,27 +181,6 @@ final class CaptureTest extends TestCase
                 $this->index->forTags(['p::nav:main']),
                 $response->getHeaders()->get('X-P-Cache'),
             ],
-        );
-    }
-
-    /**
-     * @throws Throwable
-     */
-    #[Test]
-    public function storesAPageWithARealCsrfTokenButWarnsAboutIt(): void
-    {
-        $capture = $this->capture();
-        $capture->begin(new PlannedPage('https/a/contact/index.html', 'https://a/contact'), siteId: 1);
-
-        $stored = $capture->finish(self::response(
-            200,
-            type: 'text/html',
-            content: '<form><input type="hidden" name="CRAFT_CSRF_TOKEN" value="abc123"></form>',
-        ));
-
-        static::assertSame(
-            [true, 1, true],
-            [$stored, count($this->warnings), str_contains($this->warnings[0] ?? '', 'https://a/contact')],
         );
     }
 

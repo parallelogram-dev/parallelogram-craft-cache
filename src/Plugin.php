@@ -27,6 +27,7 @@ use parallelogram\cache\craft\EdgePurges;
 use parallelogram\cache\craft\EdgeResponses;
 use parallelogram\cache\craft\EdgeServices;
 use parallelogram\cache\craft\PageRequests;
+use parallelogram\cache\craft\PageScript;
 use parallelogram\cache\craft\Purges;
 use parallelogram\cache\craft\Refreshes;
 use parallelogram\cache\craft\RelationTags;
@@ -155,6 +156,10 @@ final class Plugin extends BasePlugin
             $capture,
             $settings->bypassCookie,
         ))->start($request, $site);
+
+        if (null === $html) {
+            PageScript::listen($request);
+        }
 
         if ($capture->isCapturing()) {
             Craft::$app->getResponse()->on(

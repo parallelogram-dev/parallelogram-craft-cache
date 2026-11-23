@@ -6,10 +6,16 @@ namespace parallelogram\cache\dynamic;
 
 use Closure;
 
+use function preg_match;
+use function trim;
+
 /**
- * Warns about a page that's about to be cached with a real CSRF token in it.
- * The page is still cached; the warning names the URL so its template can
- * switch to `pCache.csrfInput()`.
+ * Keeps a page out of the cache when storing it would give one visitor's
+ * response to everyone: when it holds a real CSRF token, or when its
+ * response says not to store it (`Cache-Control` with `no-store`,
+ * `no-cache` or `private`, as Craft sends when a template renders a CSRF
+ * token without `asyncCsrfInputs`). Each refusal is a warning naming the
+ * URL.
  *
  * @internal
  */
@@ -23,12 +29,32 @@ final readonly class PageWarnings
         private Closure $warn,
     ) {}
 
-    public function check(string $url, string $html): void
+    private static function forbidsStoring(string $cacheControl): bool
+    {
+        return 1 === preg_match('/(?:^|,)\s*(?:no-store|no-cache|private)\s*(?:[,=]|$)/i', $cacheControl);
+    }
+
+    /**
+     * Whether the page may be stored.
+     *
+     * @param string $cacheControl The response's `Cache-Control` header, or '' when it has none.
+     */
+    public function allows(string $url, string $html, string $cacheControl = ''): bool
     {
         if ($this->csrf->found($html)) {
             ($this->warn)(
-                "{$url} was cached with a CSRF token in it, so its forms will fail for other visitors. Use {{ pCache.csrfInput() }} instead of {{ csrfInput() }}.",
+                "{$url} wasn't cached: it holds a CSRF token, so its forms would fail for other visitors. Turn on Craft's asyncCsrfInputs, or use {{ pCache.csrfInput() }} instead of {{ csrfInput() }}.",
             );
+
+            return false;
         }
+
+        if (self::forbidsStoring($cacheControl)) {
+            ($this->warn)("{$url} wasn't cached: its response says “Cache-Control: " . trim($cacheControl) . '”.');
+
+            return false;
+        }
+
+        return true;
     }
 }

@@ -17,6 +17,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 
+use function str_replace;
+
 /**
  * The `pCache` Twig global, rendered by the sandbox site's Twig.
  *
@@ -63,7 +65,11 @@ final class PCacheTwigTest extends TestCase
                 . self::MARKER
                 . '><b>Cart</b></div>|'
                 . '<script nonce="n1">'
-                . DynamicMarkup::SCRIPT
+                . str_replace(
+                    search: 'E=ENDPOINT',
+                    replace: 'E="/p-cache/dynamic"',
+                    subject: DynamicMarkup::SCRIPT,
+                )
                 . '</script>',
             $html,
         );

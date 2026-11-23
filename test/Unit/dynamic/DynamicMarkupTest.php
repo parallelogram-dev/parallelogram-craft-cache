@@ -14,6 +14,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
+use function str_replace;
+
 /**
  * @internal
  */
@@ -39,6 +41,29 @@ final class DynamicMarkupTest extends TestCase
     private static function markup(): DynamicMarkup
     {
         return new DynamicMarkup('/fr/p-cache/dynamic');
+    }
+
+    #[Test]
+    public function addsTheScriptBeforeTheLastClosingBody(): void
+    {
+        static::assertSame(
+            '<body><p>&lt;/body&gt;</p>' . self::markup()->script('n') . '</BODY></html>',
+            self::markup()->withScript('<body><p>&lt;/body&gt;</p></BODY></html>', nonce: 'n'),
+        );
+    }
+
+    #[Test]
+    public function leavesAPageThatAlreadyHasTheScript(): void
+    {
+        $page = '<body>' . self::markup()->script() . '</body>';
+
+        static::assertSame($page, self::markup()->withScript($page));
+    }
+
+    #[Test]
+    public function leavesAPageWithoutABody(): void
+    {
+        static::assertSame('<p>Hi</p>', self::markup()->withScript('<p>Hi</p>'));
     }
 
     #[Test]
@@ -79,8 +104,26 @@ final class DynamicMarkupTest extends TestCase
 
     #[DataProvider('provideNonces')]
     #[Test]
-    public function wrapsTheFillingScript(?string $nonce, string $opening): void
+    public function wrapsTheFillingScriptWithItsEndpoint(?string $nonce, string $opening): void
     {
-        static::assertSame($opening . DynamicMarkup::SCRIPT . '</script>', self::markup()->script($nonce));
+        static::assertSame(
+            $opening
+                . str_replace(
+                    search: 'E=ENDPOINT',
+                    replace: 'E="/fr/p-cache/dynamic"',
+                    subject: DynamicMarkup::SCRIPT,
+                )
+                . '</script>',
+            self::markup()->script($nonce),
+        );
+    }
+
+    #[Test]
+    public function writesAnEndpointThatCantCloseTheScript(): void
+    {
+        static::assertStringContainsString(
+            'E="/a\u003C/script\u003E/p-cache/dynamic"',
+            (new DynamicMarkup('/a</script>/p-cache/dynamic'))->script(),
+        );
     }
 }

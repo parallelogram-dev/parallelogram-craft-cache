@@ -17,9 +17,8 @@ use parallelogram\craftkit\cache\TagCollectorInterface;
 use Random\RandomException;
 use yii\web\Response;
 
-use function is_string;
-use function str_starts_with;
-use function strtolower;
+use function implode;
+use function is_array;
 
 /**
  * Stores the page a request renders, with the cache tags it used.
@@ -49,11 +48,11 @@ final class Capture
         private readonly PageWarnings $warnings,
     ) {}
 
-    private static function isHtml(Response $response): bool
+    private static function cacheControl(Response $response): string
     {
-        $type = $response->getHeaders()->get('content-type');
+        $values = $response->getHeaders()->get('cache-control', default: [], first: false);
 
-        return is_string($type) && str_starts_with(strtolower($type), 'text/html');
+        return implode(', ', is_array($values) ? $values : [(string) $values]);
     }
 
     public function begin(PlannedPage $page, int $siteId): void
@@ -65,8 +64,8 @@ final class Capture
     }
 
     /**
-     * Stores the prepared response when it's a successful HTML page, and
-     * marks it as a cache miss.
+     * Stores the prepared response when it's a successful HTML page that's
+     * safe to share ({@see PageWarnings}), and marks it as a cache miss.
      *
      * @return bool Whether the page was stored.
      *
@@ -83,13 +82,12 @@ final class Capture
 
         $this->page = null;
         $tags       = $this->collector->stop()->tags;
-        $html       = $response->content;
 
-        if (200 !== $response->getStatusCode() || ! self::isHtml($response) || ! is_string($html) || '' === $html) {
+        if (! $this->isShareable($page, $response)) {
             return false;
         }
 
-        $this->warnings->check($page->url, $html);
+        $html = (string) $response->content;
         $this->files->write($page->path, $html . $this->stamp->mark());
         $this->index->record(new CachedPage($page->path, $page->url, $this->siteId), $tags);
         $response->getHeaders()->set(CacheHeader::NAME, value: CacheHeader::MISS);
@@ -112,5 +110,13 @@ final class Capture
     public function storedTags(): ?array
     {
         return $this->stored;
+    }
+
+    private function isShareable(PlannedPage $page, Response $response): bool
+    {
+        return (
+            HtmlResponse::isPage($response)
+                && $this->warnings->allows($page->url, (string) $response->content, self::cacheControl($response))
+        );
     }
 }

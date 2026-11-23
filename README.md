@@ -201,7 +201,15 @@ A cached page is the same for everyone, so anything that differs per visitor (a 
 
 ### Forms
 
-Use `pCache.csrfInput()` instead of `csrfInput()` in forms on cached pages:
+Turn on Craft's `asyncCsrfInputs` in `config/general.php`. Every `csrfInput()`, including those Freeform and Formie write, then renders an empty `<craft-csrf-input>` that's filled with the visitor's own token once the page loads:
+
+```php
+'asyncCsrfInputs' => true,
+```
+
+The plugin adds its filling script to every site page it renders, so those elements are also filled when a form arrives later, such as on a page a router swaps in, which Craft's own script (run once, on load) misses.
+
+Or use `pCache.csrfInput()` instead of `csrfInput()` in a site's own forms:
 
 ```twig
 <form method="post">
@@ -211,7 +219,9 @@ Use `pCache.csrfInput()` instead of `csrfInput()` in forms on cached pages:
 </form>
 ```
 
-It writes the CSRF field with an empty value, filled with the visitor's own token once the page loads. Craft's `csrfInput()` would bake one visitor's token into the cached page, and forms would then fail for everyone else. When a page is about to be cached with a real token in it (a form field named after `csrfTokenName` with a value, or a `csrf-token` meta tag with content), the plugin still caches it but logs a warning naming the URL.
+It writes the CSRF field with an empty value, filled with the visitor's own token once the page loads.
+
+Without either, Craft's `csrfInput()` would bake one visitor's token into the cached page, and forms would then fail for everyone else. So a page isn't cached, and a warning names its URL, when it holds a real token (a form field named after `csrfTokenName` with a value, or a `csrf-token` meta tag with content) or its response says `Cache-Control: no-store`, `no-cache` or `private` (as Craft sends when it writes a token without `asyncCsrfInputs`).
 
 A `<meta name="csrf-token" content="" data-dynamic-fill="csrf" data-dynamic-fill-endpoint="/p-cache/dynamic">` tag is filled the same way, for scripts that read the token from there.
 
@@ -250,9 +260,9 @@ Names start with a letter, then letters, digits, `_` or `-`, up to 64 characters
 
 `fragment(name, fallback = '', tag = 'span')` writes a `<span>` or `<div>`. A fragment that throws or returns the wrong kind of thing is left out of the response and logged, and the others still arrive.
 
-### Filling placeholders without ParallelogramJS
+### The filling script
 
-Add the script once per page, before `</body>`:
+The plugin adds the script before `</body>` of every site page Craft renders while the plugin is enabled, so cached copies carry it. It fills the placeholders and `<craft-csrf-input>` elements with one request, and keeps watching the page so ones added later are filled with another. For a page whose HTML doesn't come through Craft's response, add it yourself (it runs once however often it's included):
 
 ```twig
 {{ pCache.dynamicScript() }}
@@ -300,15 +310,15 @@ Attributes, all on the placeholder element:
 |---|---|---|
 | `data-dynamic-fill` | string, required | The fragment's name, or `csrf` for a CSRF field (`<input>`) or meta tag (`<meta>`). |
 | `data-dynamic-fill-endpoint` | string | The endpoint's path for the page's site, written by the plugin. Defaults to `/p-cache/dynamic`. |
-| `data-dynamic-fill-status` | enum, read-only | `pending` (as written), then `filled` or `error`. |
+| `data-dynamic-fill-status` | enum, read-only | `pending` (as written), `loading`, then `filled` or `error`. |
 
 Behaviour:
 
-1. Collect every `[data-dynamic-fill]` element on the page (including ones added later, as ParallelogramJS mounts them) and make **one** request per page and endpoint: `fragments` with the unique non-`csrf` names joined by commas, plus `csrf=1` if any element is `csrf`. Send `credentials: 'same-origin'` and `Accept: application/json`.
-2. For `csrf` elements: set an `<input>`'s `value`, or a `<meta>`'s `content`, to `csrf.value`. Mark `error` when `csrf` is `null` or missing.
+1. Collect every pending `[data-dynamic-fill]` element and `<craft-csrf-input>` on the page (including ones added later, as ParallelogramJS mounts them) and make **one** request per page and endpoint: `fragments` with the unique non-`csrf` names joined by commas, plus `csrf=1` if any element is `csrf`. Send `credentials: 'same-origin'` and `Accept: application/json`.
+2. For `csrf` elements: set an `<input>`'s `value`, or a `<meta>`'s `content`, to `csrf.value`; replace a `<craft-csrf-input>` with a hidden input named `csrf.name`. Mark `error` when `csrf` is `null` or missing.
 3. For fragments: set `innerHTML` from `html`, or `textContent` from `value` (`null` empties it). Mark `error` when the name is missing from the response.
 4. On a failed request, mark every element `error` and keep its fallback.
-5. Do nothing when the page has no `[data-dynamic-fill]` elements, and don't run alongside `pCache.dynamicScript()` (it sets `window.pCacheDynamic`; the component should set the same flag).
+5. Do nothing when nothing is pending, and don't run alongside the plugin's script (it sets `window.pCacheDynamic`; the component should set the same flag).
 
 Events, dispatched with ParallelogramJS's `_dispatch` on each element (`channel: 'both'`):
 
