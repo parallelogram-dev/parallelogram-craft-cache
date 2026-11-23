@@ -32,6 +32,11 @@ final class ServingCheckTest extends TestCase
 
         return [
             'nginx serves, bypass skips'     => [$nginx, new ProbeResponse(200, 'bypass', false), CheckStatus::Ok],
+            'cloudflare serves the bypass'   => [
+                $nginx,
+                new ProbeResponse(200, 'hit (php)', true, fromCloudflare: true),
+                CheckStatus::Error,
+            ],
             'nginx serves, bypass unreached' => [$nginx, null, CheckStatus::Ok],
             'nginx serves, bypass ignored'   => [$nginx, $nginx, CheckStatus::Error],
             'php serves'                     => [new ProbeResponse(200, 'hit (php)', true), null, CheckStatus::Warning],
@@ -55,5 +60,17 @@ final class ServingCheckTest extends TestCase
         CheckStatus $status,
     ): void {
         static::assertSame($status, ServingCheck::of('https://a/news', $plain, $bypassed)->status);
+    }
+
+    #[Test]
+    public function namesCloudflareWhenItServesTheBypassCookie(): void
+    {
+        $check = ServingCheck::of(
+            'https://a/news',
+            new ProbeResponse(200, 'hit (nginx)', hasStamp: true),
+            new ProbeResponse(200, 'hit (php)', hasStamp: true, fromCloudflare: true),
+        );
+
+        static::assertStringContainsString('Cloudflare Cache Rule', $check->message);
     }
 }

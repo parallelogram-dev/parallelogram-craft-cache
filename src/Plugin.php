@@ -256,6 +256,9 @@ final class Plugin extends BasePlugin
         );
         Event::on(User::class, User::EVENT_AFTER_LOGIN, $cookie->set(...));
         Event::on(User::class, User::EVENT_AFTER_LOGOUT, $cookie->remove(...));
+        Craft::$app->onInit(static function () use ($cookie): void {
+            $cookie->restore(Craft::$app->getRequest(), static fn(): bool => ! Craft::$app->getUser()->getIsGuest());
+        });
 
         Craft::$app->onInit(
             /** @throws InvalidConfigException|SiteNotFoundException|Exception */

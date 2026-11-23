@@ -6,8 +6,9 @@ namespace parallelogram\cache\diagnostics;
 
 /**
  * What came back when the diagnostics page requested a cached URL: the
- * status code, the `X-P-Cache` header (every value, joined), and whether the
- * body carries a Parallelogram Cache build stamp.
+ * status code, the `X-P-Cache` header (every value, joined), whether the
+ * body carries a Parallelogram Cache build stamp, and whether Cloudflare
+ * answered from its own cache.
  *
  * @api
  */
@@ -17,5 +18,6 @@ final readonly class ProbeResponse
         public int $status,
         public string $cacheHeader,
         public bool $hasStamp,
+        public bool $fromCloudflare = false,
     ) {}
 }

@@ -34,6 +34,14 @@ final class HttpServingProbeTest extends TestCase
     private array $cookies = [];
 
     #[Test]
+    public function noticesWhenCloudflareAnsweredFromItsCache(): void
+    {
+        $response = new Response(200, ['X-P-Cache' => 'hit (php)', 'CF-Cache-Status' => 'hit'], '');
+
+        static::assertTrue($this->probe([$response])->probe('https://a/news')?->fromCloudflare);
+    }
+
+    #[Test]
     public function readsTheCacheHeaderAndTheStamp(): void
     {
         $response = new Response(

@@ -4,6 +4,8 @@
 
 ### Added
 
+- A control panel request from someone signed in sets the bypass cookie again when it's gone, since it lasts a browser session while a Craft login can last longer. Before, an editor who stayed signed in could quietly start seeing cached pages.
+- The serving check names Cloudflare when Cloudflare served its cached copy to a request with the bypass cookie, and says which Cache Rule to add, instead of pointing at the nginx include.
 - One **Cache** utility with three tabs. Warm and purge (counts, last warm, site choice, Warm now, Purge everything) is open to anyone with the utility's permission. Status (the diagnostics, with buttons that run the deploy purge or the sweep) and Server setup (the nginx snippets with Copy buttons, and whether nginx is serving cached pages) are for admins. It replaces the separate warm and diagnostics utilities; whoever had either of their permissions needs `utility:p-cache` instead.
 - Settings in tabs (General, Pages, Warming, Cloudflare), with technical options under Advanced, a switch beside Save. A setting that `config/p-cache.php` sets says so.
 - URI patterns are rows with a site picker. Plain wildcards (`/shop/*`, `/` for the home page) are the default; regular expressions, as imported from Blitz, have their own list under Advanced. Each row stores its `kind`, and rows without one are regular expressions.

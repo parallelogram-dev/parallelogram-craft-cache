@@ -13,6 +13,7 @@ use parallelogram\cache\diagnostics\ServingProbeInterface;
 
 use function implode;
 use function str_contains;
+use function strtoupper;
 
 /**
  * Requests a cached URL over HTTP for the diagnostics page, without
@@ -48,6 +49,7 @@ final readonly class HttpServingProbe implements ServingProbeInterface
             $response->getStatusCode(),
             implode(', ', $response->getHeader(CacheHeader::NAME)),
             str_contains((string) $response->getBody(), self::STAMP),
+            'HIT' === strtoupper($response->getHeaderLine('cf-cache-status')),
         );
     }
 }

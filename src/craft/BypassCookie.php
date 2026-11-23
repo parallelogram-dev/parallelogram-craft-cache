@@ -15,7 +15,9 @@ use yii\web\Cookie;
  * get, or leave behind, a cached page.
  *
  * It's set for control panel logins too, since the same session is logged in
- * on the front end.
+ * on the front end. It's a browser-session cookie while a Craft login can
+ * outlast it, so a control panel request from someone signed in sets it
+ * again when it's gone.
  *
  * @internal
  */
@@ -55,6 +57,26 @@ final readonly class BypassCookie
         if (null !== $response) {
             $response->getCookies()->remove($this->cookie(), removeFromBrowser: true);
         }
+    }
+
+    /**
+     * Sets the cookie again for a control panel request from someone signed
+     * in that arrived without it.
+     *
+     * @param Closure(): bool $signedIn Whether someone is signed in; only asked on control panel requests.
+     */
+    public function restore(mixed $request, Closure $signedIn): void
+    {
+        if (
+            ! $request instanceof Request
+            || ! $request->getIsCpRequest()
+            || $request->getRawCookies()->has($this->name)
+            || ! $signedIn()
+        ) {
+            return;
+        }
+
+        $this->set();
     }
 
     public function set(): void

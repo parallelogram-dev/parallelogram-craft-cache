@@ -74,8 +74,18 @@ final class ServingCheck
 
     private static function withBypass(Check $check, ?ProbeResponse $bypassed): Check
     {
-        if (null === $bypassed || ! str_contains($bypassed->cacheHeader, 'hit')) {
+        if (null === $bypassed || ! (str_contains($bypassed->cacheHeader, 'hit') || $bypassed->fromCloudflare)) {
             return $check;
+        }
+
+        if ($bypassed->fromCloudflare) {
+            return new Check(
+                self::TITLE,
+                CheckStatus::Error,
+                'Cloudflare served its cached copy to a visitor with the bypass cookie, so signed-in editors see '
+                    . 'Cloudflare\'s copy rather than their latest changes. Add a Cloudflare Cache Rule that bypasses '
+                    . 'the cache when the cookie contains p-cache-bypass, after the rule that caches pages.',
+            );
         }
 
         return new Check(
