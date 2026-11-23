@@ -26,9 +26,14 @@ jobs:
           coverage: xdebug
           tools: composer:v2
 
+      - name: Use craft-kit from Packagist
+        run: composer config --unset repositories
+
       - name: Install locked dependencies
         if: matrix.dependencies == 'locked'
-        run: composer install --no-interaction --no-progress
+        run: |
+          composer update parallelogram/craft-kit --no-interaction --no-progress --no-install
+          composer install --no-interaction --no-progress
 
       - name: Install latest dependencies
         if: matrix.dependencies == 'latest'
