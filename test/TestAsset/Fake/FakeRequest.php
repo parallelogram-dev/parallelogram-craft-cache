@@ -25,7 +25,15 @@ final class FakeRequest extends Request
      */
     public array $flags = [];
 
+    /**
+     * Cookies Craft didn't sign, which its raw cookie list returns.
+     */
     public ?CookieCollection $fakeCookies = null;
+
+    /**
+     * Cookies Craft signed, which only its validated cookie list returns.
+     */
+    public ?CookieCollection $fakeSignedCookies = null;
 
     public string $fakeHost = 'Example.test';
 
@@ -44,6 +52,12 @@ final class FakeRequest extends Request
      * @var array<array-key, mixed>
      */
     public array $fakeQuery = [];
+
+    #[Override]
+    public function getCookies(): CookieCollection
+    {
+        return $this->fakeSignedCookies ?? new CookieCollection([], ['readOnly' => true]);
+    }
 
     #[Override]
     public function getHadToken(): bool

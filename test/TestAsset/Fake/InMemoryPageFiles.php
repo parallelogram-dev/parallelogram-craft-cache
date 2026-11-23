@@ -35,6 +35,7 @@ final class InMemoryPageFiles implements PageFilesInterface, FileScanInterface
     public function clear(): void
     {
         $this->files   = [];
+        $this->marker  = null;
         $this->cleared = true;
     }
 

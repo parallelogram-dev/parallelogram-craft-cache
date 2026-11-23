@@ -91,6 +91,30 @@ final class DiagnosticsTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function expectsPhpToServeCachedPagesWithEdgeCaching(): void
+    {
+        $this->plugin()->setSettings(['edgeCaching' => true]);
+        Services::index()->record(
+            new CachedPage('https/a/news/index.html', 'https://a/news', $this->siteId),
+            [
+                'element::1',
+            ],
+        );
+        $probe = new ScriptedProbe(
+            new ProbeResponse(200, 'hit (php)', hasStamp: true),
+            new ProbeResponse(200, 'bypass', hasStamp: false),
+        );
+
+        static::assertSame(
+            CheckStatus::Ok,
+            self::find($this->diagnostics($probe, new RecordingEdgeApi())->checks(), title: 'Serving')->status,
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function reportsAnUnwritableFolderAndCachingTurnedOff(): void
     {
         Craft::setAlias('@webroot', path: '/p-cache-missing-root');

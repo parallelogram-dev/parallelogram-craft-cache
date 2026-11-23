@@ -120,13 +120,16 @@ final readonly class Diagnostics
     {
         $url = DiagnosticsQueries::sampleUrl();
 
-        return null === $url
-            ? ServingCheck::nothingCached()
-            : ServingCheck::of(
-                $url,
-                $this->probe->probe($url),
-                $this->probe->probe($url, $this->settings->bypassCookie),
-            );
+        if (null === $url) {
+            return ServingCheck::nothingCached();
+        }
+
+        $plain    = $this->probe->probe($url);
+        $bypassed = $this->probe->probe($url, $this->settings->bypassCookie);
+
+        return $this->settings->edgeCaching
+            ? ServingCheck::edge($url, $plain, $bypassed)
+            : ServingCheck::of($url, $plain, $bypassed);
     }
 
     /**

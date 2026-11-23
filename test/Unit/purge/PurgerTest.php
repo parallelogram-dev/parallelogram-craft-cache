@@ -110,6 +110,44 @@ final class PurgerTest extends TestCase
     /**
      * @throws Throwable
      */
+    #[Test]
+    public function discardsTheBuildMarkerWithTheCacheWhenCachingStops(): void
+    {
+        $this->files->writeMarker('build-7');
+
+        static::assertSame([3, null, []], [
+            count($this->purger()->discard()),
+            $this->files->marker,
+            $this->index->all(),
+        ]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function keepsTheBuildMarkerWhenPurgingEverything(): void
+    {
+        $this->files->writeMarker('build-7');
+        $this->purger()->all();
+
+        static::assertSame(['build-7', []], [$this->files->marker, $this->files->files]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function leavesNoBuildMarkerWhenNoneWasWritten(): void
+    {
+        $this->purger()->all();
+
+        static::assertNull($this->files->marker);
+    }
+
+    /**
+     * @throws Throwable
+     */
     #[Override]
     protected function setUp(): void
     {

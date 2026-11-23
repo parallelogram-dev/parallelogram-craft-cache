@@ -31,7 +31,7 @@ final class RequestReader
             $request->getIsSiteRequest(),
             $request->getIsActionRequest(),
             $request->getIsPreview() || $request->getHadToken() || null !== $request->getPreviewParam(),
-            $request->getRawCookies()->has($bypassCookie),
+            BypassCookie::sentWith($request, $bypassCookie),
         );
     }
 

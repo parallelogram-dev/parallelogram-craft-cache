@@ -8,6 +8,7 @@ use Closure;
 use Craft;
 use parallelogram\cache\purge\Purger;
 use parallelogram\cache\store\StorageException;
+use Random\RandomException;
 
 /**
  * Turns tag invalidations (from Craft's element saves, or from other
@@ -37,7 +38,7 @@ final readonly class Purges
     {
         try {
             $urls = ($this->purger)()->tags($tags);
-        } catch (StorageException $exception) {
+        } catch (StorageException|RandomException $exception) {
             Craft::error("Couldn't purge cached pages: {$exception->getMessage()}", __METHOD__);
 
             return;

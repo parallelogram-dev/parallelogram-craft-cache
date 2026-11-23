@@ -33,12 +33,22 @@ final readonly class BypassCookie
         private Closure $isSecure,
     ) {}
 
-    /**
-     * Whether a request (web or console) came over HTTPS.
-     */
     public static function isSecure(mixed $request): bool
     {
         return $request instanceof Request && $request->getIsSecureConnection();
+    }
+
+    /**
+     * Whether a request (web or console) came over HTTPS.
+     */
+    /**
+     * Whether the request carries the cookie. Craft signs the cookies it
+     * sets, and its raw cookie list leaves signed ones out, so both lists
+     * count; nginx and Cloudflare only check that it's there.
+     */
+    public static function sentWith(Request $request, string $name): bool
+    {
+        return $request->getCookies()->has($name) || $request->getRawCookies()->has($name);
     }
 
     /**
@@ -70,7 +80,7 @@ final readonly class BypassCookie
         if (
             ! $request instanceof Request
             || ! $request->getIsCpRequest()
-            || $request->getRawCookies()->has($this->name)
+            || self::sentWith($request, $this->name)
             || ! $signedIn()
         ) {
             return;

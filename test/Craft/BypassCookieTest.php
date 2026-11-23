@@ -76,6 +76,26 @@ final class BypassCookieTest extends TestCase
         ];
     }
 
+    /**
+     * @return array<string, array{FakeRequest, bool}>
+     */
+    public static function provideSentCookies(): array
+    {
+        $cookies = static fn(string $name): CookieCollection => new CookieCollection(
+            [$name => new Cookie(['name' => $name, 'value' => '1'])],
+            ['readOnly' => true],
+        );
+
+        return [
+            'signed by Craft, as the browser sends it back' => [
+                new FakeRequest(['fakeSignedCookies' => $cookies('bypass')]),
+                true,
+            ],
+            'unsigned, as nginx tests send it' => [new FakeRequest(['fakeCookies' => $cookies('bypass')]), true],
+            'missing'                          => [new FakeRequest(['fakeCookies' => $cookies('other')]), false],
+        ];
+    }
+
     #[Test]
     public function asksForTheResponseAndSkipsItWhenThereIsNone(): void
     {
@@ -121,6 +141,13 @@ final class BypassCookieTest extends TestCase
                 BypassCookie::isSecure(new ConsoleRequest()),
             ],
         );
+    }
+
+    #[DataProvider('provideSentCookies')]
+    #[Test]
+    public function seesTheCookieWhetherOrNotCraftSignedIt(FakeRequest $request, bool $sent): void
+    {
+        static::assertSame($sent, BypassCookie::sentWith($request, name: 'bypass'));
     }
 
     #[Test]

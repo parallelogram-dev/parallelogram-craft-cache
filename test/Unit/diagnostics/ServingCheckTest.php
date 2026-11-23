@@ -26,6 +26,38 @@ final class ServingCheckTest extends TestCase
     /**
      * @return array<string, array{ProbeResponse|null, ProbeResponse|null, CheckStatus}>
      */
+    public static function provideEdgeResponses(): array
+    {
+        $php    = new ProbeResponse(200, 'hit (php)', hasStamp: true);
+        $bypass = new ProbeResponse(200, 'bypass', hasStamp: false);
+
+        return [
+            'php serves, bypass skips'          => [$php, $bypass, CheckStatus::Ok],
+            'cloudflare serves, bypass skips'   => [
+                new ProbeResponse(200, 'hit (php)', true, fromCloudflare: true),
+                $bypass,
+                CheckStatus::Ok,
+            ],
+            'php serves, cloudflare ignores it' => [
+                $php,
+                new ProbeResponse(200, 'hit (php)', true, fromCloudflare: true),
+                CheckStatus::Error,
+            ],
+            'php serves, bypass ignored'        => [$php, $php, CheckStatus::Error],
+            'nginx serves'                      => [
+                new ProbeResponse(200, 'hit (nginx)', true),
+                $bypass,
+                CheckStatus::Warning,
+            ],
+            'served without the header'         => [new ProbeResponse(200, '', true), null, CheckStatus::Warning],
+            'not from the cache'                => [new ProbeResponse(403, '', false), null, CheckStatus::Warning],
+            'unreachable'                       => [null, null, CheckStatus::Warning],
+        ];
+    }
+
+    /**
+     * @return array<string, array{ProbeResponse|null, ProbeResponse|null, CheckStatus}>
+     */
     public static function provideResponses(): array
     {
         $nginx = new ProbeResponse(200, 'hit (nginx)', hasStamp: true);
@@ -47,6 +79,14 @@ final class ServingCheckTest extends TestCase
     }
 
     #[Test]
+    public function asksForTheEdgeIncludeWhenNginxServesPagesWithEdgeCaching(): void
+    {
+        $check = ServingCheck::edge('https://a/news', new ProbeResponse(200, 'hit (nginx)', true), bypassed: null);
+
+        static::assertStringContainsString('Cache-Tag', $check->message);
+    }
+
+    #[Test]
     public function cantTestServingWithNothingCached(): void
     {
         static::assertSame(CheckStatus::Info, ServingCheck::nothingCached()->status);
@@ -60,6 +100,16 @@ final class ServingCheckTest extends TestCase
         CheckStatus $status,
     ): void {
         static::assertSame($status, ServingCheck::of('https://a/news', $plain, $bypassed)->status);
+    }
+
+    #[DataProvider('provideEdgeResponses')]
+    #[Test]
+    public function judgesWhoServedTheCachedPageWithEdgeCaching(
+        ?ProbeResponse $plain,
+        ?ProbeResponse $bypassed,
+        CheckStatus $status,
+    ): void {
+        static::assertSame($status, ServingCheck::edge('https://a/news', $plain, $bypassed)->status);
     }
 
     #[Test]

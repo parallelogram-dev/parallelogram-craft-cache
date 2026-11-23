@@ -8,6 +8,7 @@ use parallelogram\cache\index\CachedPage;
 use parallelogram\cache\index\PageIndexInterface;
 use parallelogram\cache\store\PageFilesInterface;
 use parallelogram\cache\store\StorageException;
+use Random\RandomException;
 
 use function array_map;
 use function array_merge;
@@ -41,13 +42,35 @@ final readonly class Purger
     }
 
     /**
-     * Deletes every cached page, and the cache folder with them.
+     * Deletes every cached page. The build marker the deploy purge wrote is
+     * kept, as what's left (nothing) still belongs to that build.
+     *
+     * @return list<string> The URLs that were cached.
+     *
+     * @throws StorageException
+     * @throws RandomException When the marker can't be written back.
+     */
+    public function all(): array
+    {
+        $marker = $this->files->readMarker();
+        $urls   = $this->discard();
+
+        if (null !== $marker) {
+            $this->files->writeMarker($marker);
+        }
+
+        return $urls;
+    }
+
+    /**
+     * Deletes every cached page and the cache folder with them, build marker
+     * included, for when caching stops: the next deploy purges again.
      *
      * @return list<string> The URLs that were cached.
      *
      * @throws StorageException
      */
-    public function all(): array
+    public function discard(): array
     {
         $urls = self::urls($this->index->all());
 
@@ -87,6 +110,7 @@ final readonly class Purger
      * @return list<string> The URLs of the pages deleted.
      *
      * @throws StorageException
+     * @throws RandomException When purging everything can't write the build marker back.
      */
     public function tags(array $tags): array
     {

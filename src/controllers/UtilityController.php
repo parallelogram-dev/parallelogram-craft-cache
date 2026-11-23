@@ -91,6 +91,7 @@ final class UtilityController extends Controller
      *
      * @throws BadRequestHttpException|ForbiddenHttpException|MethodNotAllowedHttpException
      * @throws StorageException When the cache folder can't be cleared.
+     * @throws RandomException When the build marker can't be written back.
      */
     public function actionPurge(): Response
     {

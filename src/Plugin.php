@@ -101,7 +101,7 @@ final class Plugin extends BasePlugin
         parent::afterSaveSettings();
 
         if (! $this->getSettings()->enabled) {
-            Services::purger($this->getSettings())->all();
+            Services::purger($this->getSettings())->discard();
         }
     }
 
@@ -274,7 +274,7 @@ final class Plugin extends BasePlugin
     public function purgeEverythingFor(PluginEvent $event): void
     {
         if ($event->plugin === $this) {
-            Services::purger($this->getSettings())->all();
+            Services::purger($this->getSettings())->discard();
         }
     }
 
