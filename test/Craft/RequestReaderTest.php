@@ -26,6 +26,21 @@ final class RequestReaderTest extends TestCase
     use StubsRequestsTrait;
 
     /**
+     * @return array<string, array{string, int, string, string}>
+     */
+    public static function providePaginatedPaths(): array
+    {
+        return [
+            'first page'              => ['news', 1, 'p', 'news'],
+            'later page'              => ['news', 2, 'p', 'news/p2'],
+            'nested section'          => ['news/today', 12, 'p', 'news/today/p12'],
+            'paged home page'         => ['', 3, 'p', 'p3'],
+            'segment-style trigger'   => ['news', 4, 'page/', 'news/page/4'],
+            'query-string pagination' => ['news', 5, '?page=', 'news'],
+        ];
+    }
+
+    /**
      * @return array<string, array{array<string, mixed>, bool}>
      */
     public static function providePreviewFacts(): array
@@ -59,6 +74,22 @@ final class RequestReaderTest extends TestCase
         static::assertEquals(
             new Location('http', 'example.test_8080', ''),
             RequestReader::location(self::stubRequest('', facts: ['fakePort' => 8080, 'flags' => ['secure' => false]])),
+        );
+    }
+
+    /**
+     * Craft strips the page segment from the path it routes with, so without
+     * putting it back every page of a listing would share one cached file.
+     *
+     * @throws Throwable
+     */
+    #[DataProvider('providePaginatedPaths')]
+    #[Test]
+    public function keepsThePageSegmentInThePath(string $path, int $pageNum, string $trigger, string $expected): void
+    {
+        static::assertSame(
+            $expected,
+            RequestReader::location(self::stubRequest($path, facts: ['fakePageNum' => $pageNum]), $trigger)->path,
         );
     }
 

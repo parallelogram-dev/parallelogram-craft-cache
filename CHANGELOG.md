@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 - 2026-11-25
+
+### Fixed
+
+- Each page of a paginated listing (`/news/p2`, `/news/p3`) is cached as its own file. Craft takes the page segment off the path it routes with, so every page of a listing was stored and served as the first one cached, usually page 1. Query-string pagination (`pageTrigger` starting with `?`) was not affected.
+
 ## 0.1.2 - 2026-11-24
 
 ### Fixed

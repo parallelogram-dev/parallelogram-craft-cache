@@ -39,6 +39,8 @@ final class FakeRequest extends Request
 
     public string $fakeMethod = 'GET';
 
+    public int $fakePageNum = 1;
+
     public string $fakePath = 'news';
 
     /**
@@ -114,6 +116,12 @@ final class FakeRequest extends Request
     public function getMethod(): string
     {
         return $this->fakeMethod;
+    }
+
+    #[Override]
+    public function getPageNum(): int
+    {
+        return $this->fakePageNum;
     }
 
     #[Override]
