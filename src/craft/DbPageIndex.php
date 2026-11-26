@@ -15,6 +15,7 @@ use parallelogram\cache\index\PageIndexInterface;
 use parallelogram\cache\index\TagKey;
 use parallelogram\cache\support\Dates;
 use parallelogram\cache\support\Row;
+use Throwable;
 use yii\db\Exception;
 
 use function array_map;
@@ -107,29 +108,39 @@ final readonly class DbPageIndex implements PageIndexInterface, PageAgesInterfac
     }
 
     /**
-     * @throws Exception
+     * Replaces the page's row and tags in one transaction, so a request
+     * recording the same page at the same moment waits for this one instead
+     * of deleting the row before its tags are in.
+     *
+     * @throws Throwable
      */
     #[Override]
     public function record(CachedPage $page, array $tags): void
     {
-        $this->remove([$page]);
-        Db::insert(self::PAGES, [
-            'siteId'   => $page->siteId,
-            'pathHash' => sha1($page->path),
-            'path'     => $page->path,
-            'url'      => $page->url,
-        ]);
+        $db = Craft::$app->getDb();
+        $db->transaction(
+            /** @throws Exception */
+            function () use ($db, $page, $tags): void {
+                $this->remove([$page]);
+                Db::insert(self::PAGES, [
+                    'siteId'   => $page->siteId,
+                    'pathHash' => sha1($page->path),
+                    'path'     => $page->path,
+                    'url'      => $page->url,
+                ]);
 
-        $pageId = (int) Craft::$app->getDb()->getLastInsertID();
-        $rows   = array_map(
-            /** @return array{int, string} */
-            static fn(string $tag): array => [$pageId, $tag],
-            TagKey::ofAll($tags),
+                $pageId = (int) $db->getLastInsertID();
+                $rows   = array_map(
+                    /** @return array{int, string} */
+                    static fn(string $tag): array => [$pageId, $tag],
+                    TagKey::ofAll($tags),
+                );
+
+                if ([] !== $rows) {
+                    Db::batchInsert(self::TAGS, ['pageId', 'tag'], $rows);
+                }
+            },
         );
-
-        if ([] !== $rows) {
-            Db::batchInsert(self::TAGS, ['pageId', 'tag'], $rows);
-        }
     }
 
     /**

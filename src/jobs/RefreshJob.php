@@ -13,6 +13,7 @@ use parallelogram\cache\craft\WarmServices;
 use yii\db\Exception;
 
 use function count;
+use function mb_strimwidth;
 
 /**
  * Warms pages that were purged, a batch at a time: it takes the oldest
@@ -23,6 +24,11 @@ use function count;
  */
 final class RefreshJob extends BaseJob
 {
+    /**
+     * The longest progress label Craft's queue table holds.
+     */
+    private const int LABEL_LENGTH = 255;
+
     /**
      * How many waiting URLs this job warms.
      */
@@ -39,7 +45,11 @@ final class RefreshJob extends BaseJob
         $urls    = $pending->take($this->batchSize);
 
         foreach ($urls as $index => $url) {
-            $this->setProgress($queue, ($index + 1) / count($urls), $url);
+            $this->setProgress(
+                $queue,
+                ($index + 1) / count($urls),
+                mb_strimwidth($url, start: 0, width: self::LABEL_LENGTH, trim_marker: '…'),
+            );
             WarmJob::warmOne($url);
         }
 

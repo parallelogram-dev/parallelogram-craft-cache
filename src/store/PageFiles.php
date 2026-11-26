@@ -65,6 +65,24 @@ final readonly class PageFiles implements PageFilesInterface
         }
     }
 
+    /**
+     * Makes the folder, or leaves it be when it's already there: another
+     * request writing a page in the same folder can make it first, so a
+     * folder that exists by the time mkdir() fails is fine.
+     *
+     * @throws StorageException When the folder can't be made.
+     */
+    private static function makeDirectory(string $directory): void
+    {
+        try {
+            self::attempt(static fn(): bool => mkdir($directory, permissions: 0o775, recursive: true));
+        } catch (StorageException $exception) {
+            if (! is_dir($directory)) {
+                throw $exception;
+            }
+        }
+    }
+
     #[Override]
     public function clear(): void
     {
@@ -128,11 +146,8 @@ final readonly class PageFiles implements PageFilesInterface
         $directory = dirname($file);
         $temporary = $file . '.' . bin2hex(random_bytes(6)) . '.tmp';
 
-        self::attempt(static function () use ($directory, $temporary, $contents, $file): void {
-            if (! is_dir($directory)) {
-                mkdir($directory, permissions: 0o775, recursive: true);
-            }
-
+        self::makeDirectory($directory);
+        self::attempt(static function () use ($temporary, $contents, $file): void {
             file_put_contents($temporary, $contents);
             rename($temporary, $file);
         });

@@ -152,6 +152,18 @@ final class PageFilesTest extends TestCase
     /**
      * @throws Throwable
      */
+    #[Test]
+    public function writesAPageIntoAFolderThatAlreadyExists(): void
+    {
+        $this->files()->write('https/example.test/news/index.html', contents: '<p>News</p>');
+        $this->files()->write('https/example.test/news/index.html', contents: '<p>Newer</p>');
+
+        static::assertSame('<p>Newer</p>', $this->files()->read('https/example.test/news/index.html'));
+    }
+
+    /**
+     * @throws Throwable
+     */
     #[Override]
     protected function setUp(): void
     {

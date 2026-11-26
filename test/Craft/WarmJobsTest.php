@@ -29,6 +29,10 @@ use Throwable;
 use yii\base\Event;
 
 use function is_file;
+use function mb_strlen;
+use function str_ends_with;
+use function str_repeat;
+use function str_starts_with;
 
 /**
  * Runs the warming jobs, rendering the sandbox's home page through the real
@@ -109,6 +113,28 @@ final class WarmJobsTest extends TestCase
             self::queued('Refreshing cached pages'),
             Craft::$app->getCache()?->exists(Refreshes::FLAG),
         ]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function shortensALongAddressToFitTheProgressLabel(): void
+    {
+        $url = '/not-absolute/' . str_repeat('a', times: 300);
+        (new DbPendingUrls())->add([$url]);
+        $queue = $this->createMock(QueueInterface::class);
+        $queue->expects(static::once())
+            ->method('setProgress')
+            ->with(100, static::callback(
+                static fn(string $label): bool => (
+                    255 === mb_strlen($label)
+                    && str_starts_with($label, '/not-absolute/aaa')
+                    && str_ends_with($label, '…')
+                ),
+            ));
+
+        (new RefreshJob())->execute($queue);
     }
 
     /**
