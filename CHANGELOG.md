@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4 - 2026-11-27
+
+### Fixed
+
+- Refreshing cached pages no longer fails on a page address longer than 255 characters. The job showed the address as its progress label, which Craft's queue table can't hold, so the job failed and its remaining pages weren't warmed.
+- Two requests caching pages in the same new folder no longer fail with `mkdir(): File exists`.
+- A page and its tags are recorded in one transaction, so two requests caching the same page at once no longer fail with a foreign key error on `pcache_pagetags`.
+
 ## 0.1.3 - 2026-11-25
 
 ### Fixed
