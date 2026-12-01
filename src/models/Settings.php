@@ -6,9 +6,11 @@ namespace parallelogram\cache\models;
 
 use craft\base\Model;
 use Override;
+use parallelogram\cache\capture\CanonicalPath;
 use parallelogram\cache\capture\QueryRules;
 use parallelogram\cache\capture\UriRules;
 
+use function in_array;
 use function trim;
 
 /**
@@ -95,11 +97,14 @@ final class Settings extends Model
     public string $phpBinary = '';
 
     /**
-     * Query parameters cached as their own variant of a page.
+     * Query parameters cached as their own variant of a page. Any other
+     * parameter (that isn't ignored) renders the page uncached. When
+     * Craft's `pageTrigger` pages by query string (`?page`), its parameter
+     * is allowed as well.
      *
      * @var list<string>
      */
-    public array $queryParams = ['page'];
+    public array $queryParams = [];
 
     /**
      * Seconds to wait after a purge before warming the purged pages again,
@@ -136,9 +141,22 @@ final class Settings extends Model
      */
     public int $warmTimeout = 60;
 
-    public function queryRules(): QueryRules
+    /**
+     * The query rules, with the parameter Craft pages by (if it pages by
+     * query string) allowed too.
+     *
+     * @param string $pageTrigger Craft's `pageTrigger` setting.
+     */
+    public function queryRules(string $pageTrigger): QueryRules
     {
-        return new QueryRules($this->queryParams, $this->ignoredParams);
+        $pageParam = (new CanonicalPath($pageTrigger))->queryParam();
+        $allowed   = $this->queryParams;
+
+        if (null !== $pageParam && ! in_array($pageParam, $allowed, strict: true)) {
+            $allowed[] = $pageParam;
+        }
+
+        return new QueryRules($allowed, $this->ignoredParams);
     }
 
     public function uriRules(): UriRules

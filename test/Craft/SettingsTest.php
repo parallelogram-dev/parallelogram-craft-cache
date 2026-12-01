@@ -49,6 +49,18 @@ final class SettingsTest extends TestCase
         ];
     }
 
+    /**
+     * @return array<string, array{list<string>, string, list<string>}>
+     */
+    public static function providePageTriggers(): array
+    {
+        return [
+            'paged by path'                  => [['sort'], 'p', ['sort']],
+            'paged by query string'          => [['sort'], '?page=', ['sort', 'page']],
+            'page parameter already allowed' => [['page'], '?page=', ['page']],
+        ];
+    }
+
     #[Test]
     public function acceptsTheDefaultsAndTidiesListsAndTheFolder(): void
     {
@@ -58,6 +70,22 @@ final class SettingsTest extends TestCase
             [true, 'cache/p-cache', ['page', 'sort']],
             [$settings->validate(), $settings->cacheFolder, $settings->queryParams],
         );
+    }
+
+    /**
+     * @param list<string> $queryParams
+     * @param list<string> $expected
+     */
+    #[DataProvider('providePageTriggers')]
+    #[Test]
+    public function allowsThePageParameterOnlyWhenCraftPagesByQueryString(
+        array $queryParams,
+        string $pageTrigger,
+        array $expected,
+    ): void {
+        $settings = new Settings(['queryParams' => $queryParams]);
+
+        static::assertSame($expected, $settings->queryRules($pageTrigger)->allowed);
     }
 
     #[Test]
@@ -71,10 +99,10 @@ final class SettingsTest extends TestCase
                     [new UriPattern('*', kind: UriPatternKind::Wildcard)],
                     [new UriPattern('^admin', 's')],
                 ),
-                ['page'],
+                [],
                 ['utm_*', 'gclid', 'fbclid'],
             ],
-            [$settings->uriRules(), $settings->queryRules()->allowed, $settings->queryRules()->ignored],
+            [$settings->uriRules(), $settings->queryRules('p')->allowed, $settings->queryRules('p')->ignored],
         );
     }
 

@@ -35,7 +35,7 @@ final readonly class QueryRules
      * @param list<string> $ignored
      */
     public function __construct(
-        public array $allowed = ['page'],
+        public array $allowed = [],
         public array $ignored = ['utm_*', 'gclid', 'fbclid'],
     ) {}
 

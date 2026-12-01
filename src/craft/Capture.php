@@ -55,6 +55,21 @@ final class Capture
         return implode(', ', is_array($values) ? $values : [(string) $values]);
     }
 
+    /**
+     * Stops capturing without storing anything: the request rendered as
+     * usual, but under a spelling of the page's path that isn't its own
+     * ({@see RequestReader::isCanonical()}).
+     */
+    public function abandon(): void
+    {
+        if (null === $this->page) {
+            return;
+        }
+
+        $this->page = null;
+        $this->collector->stop();
+    }
+
     public function begin(PlannedPage $page, int $siteId): void
     {
         $this->collector->start();

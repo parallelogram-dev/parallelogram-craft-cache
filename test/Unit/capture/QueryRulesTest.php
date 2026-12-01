@@ -47,11 +47,13 @@ final class QueryRulesTest extends TestCase
     }
 
     #[Test]
-    public function defaultsToPagingAndCommonTrackingParameters(): void
+    public function defaultsToNoVariantsAndCommonTrackingParameters(): void
     {
+        $rules = new QueryRules();
+
         static::assertEquals(
-            new QueryDecision(QueryKind::Variant, 'page=3'),
-            (new QueryRules())->decide(['page' => '3', 'utm_campaign' => 'x']),
+            [new QueryDecision(QueryKind::Base), new QueryDecision(QueryKind::Bypass)],
+            [$rules->decide(['utm_campaign' => 'x', 'gclid' => 'y']), $rules->decide(['page' => '3'])],
         );
     }
 

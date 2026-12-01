@@ -75,6 +75,37 @@ final class CaptureTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function abandonsAPageWithoutStoringIt(): void
+    {
+        $capture = $this->capture();
+        $capture->begin(new PlannedPage('https/a/NEWS/index.html', 'https://a/NEWS'), siteId: 1);
+        $capture->abandon();
+
+        static::assertSame(
+            [false, false, [], null, false],
+            [
+                $capture->isCapturing(),
+                $this->collector->isCollecting(),
+                $this->files->files,
+                $capture->storedTags(),
+                $capture->finish(self::response(200, type: 'text/html', content: '<p>Hi</p>')),
+            ],
+        );
+    }
+
+    #[Test]
+    public function abandonsNothingWhenNothingWasBegun(): void
+    {
+        $this->collector->start();
+        $this->capture()->abandon();
+
+        static::assertTrue($this->collector->isCollecting());
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function doesNothingWhenNothingWasBegun(): void
     {
         $capture = $this->capture();

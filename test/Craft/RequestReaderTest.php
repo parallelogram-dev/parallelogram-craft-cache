@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace parallelogram\cache\test\Craft;
 
+use Craft;
+use craft\web\UrlManager;
+use Override;
 use parallelogram\cache\capture\Location;
 use parallelogram\cache\capture\RequestKind;
 use parallelogram\cache\craft\RequestReader;
+use parallelogram\cache\test\TestAsset\Fake\RoutedEntry;
 use parallelogram\cache\test\Trait\StubsRequestsTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -14,6 +18,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Throwable;
+use yii\base\Exception;
 
 /**
  * @internal
@@ -24,6 +29,20 @@ use Throwable;
 final class RequestReaderTest extends TestCase
 {
     use StubsRequestsTrait;
+
+    /**
+     * @return array<string, array{string, int, bool}>
+     */
+    public static function provideMatchedPaths(): array
+    {
+        return [
+            'own spelling'             => ['news', 1, true],
+            'upper case'               => ['NEWS', 1, false],
+            'later page'               => ['news', 69, true],
+            'later page in upper case' => ['NEWS', 69, false],
+            'one letter in upper case' => ['newS', 2, false],
+        ];
+    }
 
     /**
      * @return array<string, array{string, int, string, string}>
@@ -63,6 +82,16 @@ final class RequestReaderTest extends TestCase
             'port 80 named'              => [80],
             'port 443 named'             => [443],
         ];
+    }
+
+    /**
+     * @throws Exception When Craft's URL manager isn't its own.
+     */
+    private static function urlManager(): UrlManager
+    {
+        $urlManager = Craft::$app->getUrlManager();
+
+        return $urlManager instanceof UrlManager ? $urlManager : throw new Exception('Craft has no web URL manager.');
     }
 
     /**
@@ -113,6 +142,32 @@ final class RequestReaderTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function passesAnySpellingWhenNoElementMatched(): void
+    {
+        self::urlManager()->setMatchedElement(false);
+
+        static::assertTrue(RequestReader::isCanonical(self::stubRequest('NEWS'), pageTrigger: 'p'));
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[DataProvider('provideMatchedPaths')]
+    #[Test]
+    public function passesOnlyTheMatchedElementsOwnSpelling(string $path, int $pageNum, bool $expected): void
+    {
+        self::urlManager()->setMatchedElement(new RoutedEntry(['uri' => 'news']));
+
+        static::assertSame(
+            $expected,
+            RequestReader::isCanonical(self::stubRequest($path, facts: ['fakePageNum' => $pageNum]), pageTrigger: 'p'),
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function readsTheLocationWithALowerCaseHost(): void
     {
         static::assertEquals(
@@ -144,5 +199,14 @@ final class RequestReaderTest extends TestCase
             $isPreview,
             RequestReader::kind(self::stubRequest(facts: $facts), bypassCookie: 'b')->isPreview,
         );
+    }
+
+    /**
+     * @throws Exception
+     */
+    #[Override]
+    protected function tearDown(): void
+    {
+        self::urlManager()->setMatchedElement(false);
     }
 }
