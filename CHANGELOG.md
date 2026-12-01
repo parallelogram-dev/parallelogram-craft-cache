@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.5 - 2026-12-01
+
+### Fixed
+
+- Other spellings of an entry's page are no longer stored. Craft finds a URI whatever its letter case, so `/NEWS/p69` and `/News/p69` rendered the same page as `/news/p69`, and each was cached, tagged and warmed again after every purge. A scanner trying every spelling could fill the cache and keep the refresh queue busy. These requests still render; only the spelling that matches the entry's URI is stored. Pages from custom routes, which have no entry to compare with, are unchanged.
+- `?page=` is no longer cached by default. `queryParams` defaulted to `['page']`, so on a site paging by path (Craft's default `pageTrigger`, `p`) every `?page=N` was stored as its own copy of the same page. `queryParams` now defaults to none, and when `pageTrigger` pages by query string (such as `?page`) its parameter is cached as a variant automatically. Sites that set `queryParams` themselves keep their list.
+
+### Added
+
+- `php craft p-cache/prune` deletes stored pages that wouldn't be stored today: other spellings of an entry's page, and query strings with parameters that are neither allowlisted nor ignored. It says how many it removed. Pruned pages aren't warmed again.
+- The update runs the prune once (`php craft up`), so pages stored by earlier versions are cleared out.
+
 ## 0.1.4 - 2026-11-27
 
 ### Fixed

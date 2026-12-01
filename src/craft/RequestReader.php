@@ -5,16 +5,17 @@ declare(strict_types=1);
 namespace parallelogram\cache\craft;
 
 use Craft;
+use craft\base\Element;
 use craft\web\Request;
+use craft\web\UrlManager;
+use parallelogram\cache\capture\CanonicalPath;
 use parallelogram\cache\capture\Location;
 use parallelogram\cache\capture\RequestKind;
 use yii\base\InvalidConfigException;
 
 use function in_array;
 use function is_int;
-use function ltrim;
 use function parse_url;
-use function str_starts_with;
 use function strtolower;
 use function trim;
 
@@ -27,6 +28,33 @@ use const PHP_URL_PORT;
  */
 final class RequestReader
 {
+    /**
+     * Whether the request's path is the matched element's own URI, letter
+     * case included, once Craft has routed it. Requests no element matched
+     * (custom routes) always pass.
+     *
+     * @param string|null $pageTrigger Craft's `pageTrigger` setting, read from
+     *                                 the general config when not given.
+     *
+     * @throws InvalidConfigException When the path can't be read.
+     */
+    public static function isCanonical(Request $request, ?string $pageTrigger = null): bool
+    {
+        $urlManager = Craft::$app->getUrlManager();
+        $element    = $urlManager instanceof UrlManager ? $urlManager->getMatchedElement() : null;
+
+        if (! $element instanceof Element) {
+            return true;
+        }
+
+        return self::canonicalPath($pageTrigger)
+            ->isCanonical(
+                self::location($request, $pageTrigger)->path,
+                $element->uri,
+                $request->getPageNum(),
+            );
+    }
+
     public static function kind(Request $request, string $bypassCookie): RequestKind
     {
         return new RequestKind(
@@ -67,23 +95,17 @@ final class RequestReader
         return new Location(
             $request->getIsSecureConnection() ? 'https' : 'http',
             $host,
-            self::pagedPath(
-                trim($request->getPathInfo(), characters: '/'),
-                $request->getPageNum(),
-                $pageTrigger ?? Craft::$app->getConfig()->getGeneral()->getPageTrigger(),
-            ),
+            self::canonicalPath($pageTrigger)
+                ->paged(
+                    trim($request->getPathInfo(), characters: '/'),
+                    $request->getPageNum(),
+                ),
             $request->getQueryParamsWithoutPath(),
         );
     }
 
-    private static function pagedPath(string $path, int $pageNum, string $pageTrigger): string
+    private static function canonicalPath(?string $pageTrigger): CanonicalPath
     {
-        if ($pageNum <= 1 || str_starts_with($pageTrigger, '?')) {
-            return $path;
-        }
-
-        $segment = ltrim($pageTrigger, characters: '/') . $pageNum;
-
-        return '' === $path ? $segment : "{$path}/{$segment}";
+        return new CanonicalPath($pageTrigger ?? Craft::$app->getConfig()->getGeneral()->getPageTrigger());
     }
 }

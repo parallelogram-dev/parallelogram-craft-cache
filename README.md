@@ -24,13 +24,14 @@ Only front-end `GET` requests that return `200` with HTML. None of these are eve
 - the control panel and action requests
 - previews and token requests
 - visitors carrying the bypass cookie
+- an entry's page asked for with different letter case from its URI, such as `/NEWS/p2` for `news`: Craft still renders it, but only the entry's own spelling is stored, so scanners trying every spelling can't fill the cache
 
 ### Query strings
 
 | Query string | Result |
 |---|---|
 | None, or only ignored parameters (`utm_*`, `gclid`, `fbclid` by default) | The page's own file is served. |
-| Only allowlisted parameters (`page` by default) | Each combination gets its own file, which PHP serves. |
+| Only allowlisted parameters (none by default; the `pageTrigger` parameter when Craft pages by query string, such as `?page`) | Each combination gets its own file, which PHP serves. |
 | Anything else | Not cached; Craft renders it every time. |
 
 ### Which pages a save purges
@@ -169,6 +170,14 @@ Each run:
 - **Orphans**, at most once an hour. Index rows whose file has gone are dropped, files the index doesn't list are deleted (left behind when a site is deleted, or when a purge failed), and temporary files from writes that never finished are removed after an hour.
 
 The sweep records when it ran, for the diagnostics page.
+
+## Pruning
+
+```bash
+php craft p-cache/prune
+```
+
+Deletes stored pages that wouldn't be stored today: a query string with parameters that are neither allowlisted nor ignored, or an entry's page stored under a spelling that differs in letter case from its URI. Pruned pages aren't warmed again. Run it after narrowing `queryParams`; the 0.1.5 update runs it once.
 
 ## Diagnostics
 
@@ -372,7 +381,7 @@ All settings deploy with project config, or can be set in `config/p-cache.php`:
 | `cacheFolder` | `cache/p-cache` | Inside the web root. |
 | `includedUris` | `[['siteUid' => '', 'pattern' => '*']]` | Blitz-style patterns, explained below. |
 | `excludedUris` | `[]` | Never cached, even when included. |
-| `queryParams` | `['page']` | Cached as their own variants. |
+| `queryParams` | `[]` | Cached as their own variants. The `pageTrigger` parameter is added when Craft pages by query string. |
 | `ignoredParams` | `['utm_*', 'gclid', 'fbclid']` | Still get the page's own file. |
 | `maxAge` | `7` | Days before the sweep deletes a page. |
 | `stampVariable` | `VERSION` | The environment variable holding the build stamp. |

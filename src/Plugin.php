@@ -79,7 +79,7 @@ final class Plugin extends BasePlugin
 
     public bool $hasCpSettings = true;
 
-    public string $schemaVersion = '0.1.0';
+    public string $schemaVersion = '0.1.5';
 
     private ?string $servedPage = null;
 
@@ -164,8 +164,22 @@ final class Plugin extends BasePlugin
         if ($capture->isCapturing()) {
             Craft::$app->getResponse()->on(
                 Response::EVENT_AFTER_PREPARE,
-                /** @throws StorageException|RandomException */
-                static fn(Event $event): bool => $event->sender instanceof Response && $capture->finish($event->sender),
+                /** @throws StorageException|RandomException|InvalidConfigException */
+                static function (Event $event) use ($capture, $request): void {
+                    $response = $event->sender;
+
+                    if (! $response instanceof Response) {
+                        return;
+                    }
+
+                    if (! RequestReader::isCanonical($request)) {
+                        $capture->abandon();
+
+                        return;
+                    }
+
+                    $capture->finish($response);
+                },
             );
         }
 

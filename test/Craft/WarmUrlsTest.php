@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace parallelogram\cache\test\Craft;
 
 use Craft;
-use craft\db\Table;
-use craft\elements\Entry;
 use Override;
 use parallelogram\cache\craft\WarmUrls;
+use parallelogram\cache\test\Trait\SavesEntriesTrait;
 use parallelogram\cache\test\Trait\UsesCraftAppTrait;
 use parallelogram\craftkit\craft\UrlProviders;
 use parallelogram\craftkit\testing\StaticUrlProvider;
@@ -19,10 +18,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 use yii\base\Event;
-use yii\base\Exception;
 
 use function count;
-use function implode;
 use function str_ends_with;
 
 /**
@@ -33,6 +30,7 @@ use function str_ends_with;
 #[Group('craft')]
 final class WarmUrlsTest extends TestCase
 {
+    use SavesEntriesTrait;
     use UsesCraftAppTrait;
 
     private int $siteId = 0;
@@ -43,8 +41,8 @@ final class WarmUrlsTest extends TestCase
     #[Test]
     public function fallsBackToLiveEntriesWithUrlsWithoutAProvider(): void
     {
-        $this->page('About', uri: 'about');
-        $this->page('Hidden', uri: null);
+        $this->saveEntry('About', uri: 'about');
+        $this->saveEntry('Hidden', uri: null);
 
         $urls = WarmUrls::collect($this->siteId);
 
@@ -106,31 +104,6 @@ final class WarmUrlsTest extends TestCase
     {
         Event::off(UrlProviders::class, UrlProviders::EVENT_REGISTER);
         $this->tearDownCraft();
-    }
-
-    /**
-     * @throws Throwable
-     */
-    private function page(string $title, ?string $uri): Entry
-    {
-        $section = Craft::$app->getEntries()->getSectionByHandle('pages') ?? throw new Exception(
-            'The sandbox has no Pages section.',
-        );
-        $entry            = new Entry();
-        $entry->sectionId = $section->id;
-        $entry->typeId    = (int) ($section->getEntryTypes()[0]->id ?? 0);
-        $entry->title     = $title;
-
-        if (! Craft::$app->getElements()->saveElement($entry)) {
-            throw new Exception('The test entry could not be saved: ' . implode(' ', $entry->getFirstErrors()));
-        }
-
-        Craft::$app->getDb()
-            ->createCommand()
-            ->update(Table::ELEMENTS_SITES, ['uri' => $uri], ['elementId' => $entry->id, 'siteId' => $entry->siteId])
-            ->execute();
-
-        return $entry;
     }
 
     /**

@@ -85,7 +85,10 @@ final class Services
 
     public static function planner(Settings $settings): PagePlanner
     {
-        return new PagePlanner($settings->uriRules(), $settings->queryRules());
+        return new PagePlanner(
+            $settings->uriRules(),
+            $settings->queryRules(Craft::$app->getConfig()->getGeneral()->getPageTrigger()),
+        );
     }
 
     public static function purger(Settings $settings): Purger

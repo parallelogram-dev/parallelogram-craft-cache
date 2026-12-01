@@ -102,10 +102,10 @@
 
     {{ forms.field({
         label: 'Pages with their own copy'|t('p-cache'),
-        instructions: 'Query parameters that change what a page shows, so each value gets its own cached copy, e.g. ?page=2. These are served by PHP rather than nginx.'|t('p-cache'),
+        instructions: 'Query parameters that change what a page shows, so each value gets its own cached copy, e.g. ?sort=price. These are served by PHP rather than nginx. Any other parameter shows the page without caching it. When Craft’s `pageTrigger` uses the query string, such as `?page`, that parameter is included automatically.'|t('p-cache'),
         errors: settings.getErrors('queryParams'),
         warning: 'queryParams' in overrides ? fromFile : null,
-    }, pk.chips('queryParams', settings.queryParams, { placeholder: 'page'|t('p-cache'), ariaLabel: 'Add a query parameter'|t('p-cache') })) }}
+    }, pk.chips('queryParams', settings.queryParams, { placeholder: 'sort'|t('p-cache'), ariaLabel: 'Add a query parameter'|t('p-cache') })) }}
 
     {{ forms.field({
         label: 'Tracking tags to ignore'|t('p-cache'),

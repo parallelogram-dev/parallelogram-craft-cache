@@ -61,7 +61,8 @@ no-trailing-space = { level = "Help" }
 string-style = { enabled = true, level = "Help" }
 ambiguous-constant-access = { enabled = true }
 ambiguous-function-call = { enabled = true }
-class-name = { psr = true }
+# Craft finds migrations by their m{date}_{time}_{name} class names.
+class-name = { psr = true, exclude = ["src/migrations/m*.php"] }
 function-name = { camel = true, exclude = ["src/functions/*"] }
 interface-name = { psr = true }
 method-name = { enabled = true, camel = true }
