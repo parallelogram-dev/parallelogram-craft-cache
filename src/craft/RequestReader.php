@@ -6,6 +6,7 @@ namespace parallelogram\cache\craft;
 
 use Craft;
 use craft\base\Element;
+use craft\errors\SiteNotFoundException;
 use craft\web\Request;
 use craft\web\UrlManager;
 use parallelogram\cache\capture\CanonicalPath;
@@ -19,6 +20,7 @@ use function parse_url;
 use function strtolower;
 use function trim;
 
+use const PHP_URL_PATH;
 use const PHP_URL_PORT;
 
 /**
@@ -49,7 +51,7 @@ final class RequestReader
 
         return self::canonicalPath($pageTrigger)
             ->isCanonical(
-                self::location($request, $pageTrigger)->path,
+                self::sitePath($request, $pageTrigger),
                 $element->uri,
                 $request->getPageNum(),
             );
@@ -78,12 +80,19 @@ final class RequestReader
      * the path nginx looks for. Query-string pagination needs nothing, as the
      * page stays in the query.
      *
+     * Craft also takes the path of the site's base URL off the path it routes
+     * with (`/en` for a site at `https://example.com/en`), so that is put
+     * back too. Without it, two sites that differ only in that path would
+     * share every cached file, and nginx would never find them.
+     *
      * @param string|null $pageTrigger Craft's `pageTrigger` setting, read from
      *                                 the general config when not given.
+     * @param string|null $basePath    The path of the site's base URL, read from
+     *                                 the current site when not given.
      *
      * @throws InvalidConfigException When the path can't be read.
      */
-    public static function location(Request $request, ?string $pageTrigger = null): Location
+    public static function location(Request $request, ?string $pageTrigger = null, ?string $basePath = null): Location
     {
         $host = strtolower((string) $request->getHostName());
         $port = parse_url((string) $request->getHostInfo(), PHP_URL_PORT);
@@ -95,11 +104,10 @@ final class RequestReader
         return new Location(
             $request->getIsSecureConnection() ? 'https' : 'http',
             $host,
-            self::canonicalPath($pageTrigger)
-                ->paged(
-                    trim($request->getPathInfo(), characters: '/'),
-                    $request->getPageNum(),
-                ),
+            self::join(
+                trim($basePath ?? self::currentBasePath(), characters: '/'),
+                self::sitePath($request, $pageTrigger),
+            ),
             $request->getQueryParamsWithoutPath(),
         );
     }
@@ -107,5 +115,48 @@ final class RequestReader
     private static function canonicalPath(?string $pageTrigger): CanonicalPath
     {
         return new CanonicalPath($pageTrigger ?? Craft::$app->getConfig()->getGeneral()->getPageTrigger());
+    }
+
+    /**
+     * The path of the current site's base URL, or none when Craft has no
+     * current site (a console command, say).
+     */
+    private static function currentBasePath(): string
+    {
+        try {
+            $baseUrl = Craft::$app->getSites()->getCurrentSite()->getBaseUrl();
+        } catch (SiteNotFoundException) {
+            return '';
+        }
+
+        return (string) parse_url((string) $baseUrl, PHP_URL_PATH);
+    }
+
+    /**
+     * Joins the site's base path and the path within it, leaving out
+     * whichever is empty.
+     */
+    private static function join(string $base, string $path): string
+    {
+        if ('' === $base) {
+            return $path;
+        }
+
+        return '' === $path ? $base : "{$base}/{$path}";
+    }
+
+    /**
+     * The request's path as Craft routes it: relative to the site's base URL,
+     * with the page segment put back.
+     *
+     * @throws InvalidConfigException When the path can't be read.
+     */
+    private static function sitePath(Request $request, ?string $pageTrigger): string
+    {
+        return self::canonicalPath($pageTrigger)
+            ->paged(
+                trim($request->getPathInfo(), characters: '/'),
+                $request->getPageNum(),
+            );
     }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6 - 2026-12-02
+
+### Fixed
+
+- Pages of a site whose base URL has a path (`https://example.com/en`, `/zh`) are stored under that path. Craft takes the base URL's path off the path it routes with, so `/en/news` and `/zh/news` were both stored as `news/index.html`. Each language overwrote the other's page, the wrong language was served from the cache, and nginx never found a file under `/en` or `/zh`. Page addresses used for purging and warming were also missing the path. Sites without a path in their base URL are unaffected.
+
 ## 0.1.5 - 2026-12-01
 
 ### Fixed

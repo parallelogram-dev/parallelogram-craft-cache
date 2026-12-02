@@ -31,6 +31,23 @@ final class RequestReaderTest extends TestCase
     use StubsRequestsTrait;
 
     /**
+     * @return array<string, array{string, string, int, string}>
+     */
+    public static function provideBasePaths(): array
+    {
+        return [
+            'no base path'               => ['', 'news', 1, 'news'],
+            'slash only'                 => ['/', 'news', 1, 'news'],
+            'language folder'            => ['/en', 'news', 1, 'en/news'],
+            'language folder, no slash'  => ['en', 'news', 1, 'en/news'],
+            'trailing slash on the base' => ['/zh/', 'news/today', 1, 'zh/news/today'],
+            'home page of the site'      => ['/en', '', 1, 'en'],
+            'later page of a listing'    => ['/zh', 'news', 3, 'zh/news/p3'],
+            'nested base path'           => ['/au/en', 'news', 1, 'au/en/news'],
+        ];
+    }
+
+    /**
      * @return array<string, array{string, int, bool}>
      */
     public static function provideMatchedPaths(): array
@@ -92,6 +109,18 @@ final class RequestReaderTest extends TestCase
         $urlManager = Craft::$app->getUrlManager();
 
         return $urlManager instanceof UrlManager ? $urlManager : throw new Exception('Craft has no web URL manager.');
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function buildsTheAbsoluteUrlWithTheBasePath(): void
+    {
+        static::assertSame(
+            'https://example.test/en/news',
+            RequestReader::location(self::stubRequest('news'), basePath: '/en')->url(),
+        );
     }
 
     /**
@@ -161,6 +190,31 @@ final class RequestReaderTest extends TestCase
         static::assertSame(
             $expected,
             RequestReader::isCanonical(self::stubRequest($path, facts: ['fakePageNum' => $pageNum]), pageTrigger: 'p'),
+        );
+    }
+
+    /**
+     * Two sites that differ only in the path of their base URL (`/en`, `/zh`)
+     * route the same relative path, so without the base path in front they
+     * would share one cached file and each would be served the other's page.
+     *
+     * @throws Throwable
+     */
+    #[DataProvider('provideBasePaths')]
+    #[Test]
+    public function putsTheSitesBasePathInFrontOfThePath(
+        string $basePath,
+        string $path,
+        int $pageNum,
+        string $expected,
+    ): void {
+        static::assertSame(
+            $expected,
+            RequestReader::location(
+                self::stubRequest($path, facts: ['fakePageNum' => $pageNum]),
+                pageTrigger: 'p',
+                basePath: $basePath,
+            )->path,
         );
     }
 
