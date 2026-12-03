@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc1 - 2026-12-03
+
+### Changed
+- First release candidate, published publicly on Packagist. No code changes since the previous release.
+
 ## 0.1.6 - 2026-12-02
 
 ### Fixed
