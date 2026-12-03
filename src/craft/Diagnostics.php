@@ -10,6 +10,7 @@ use parallelogram\cache\diagnostics\Check;
 use parallelogram\cache\diagnostics\EdgeCheck;
 use parallelogram\cache\diagnostics\FolderCheck;
 use parallelogram\cache\diagnostics\FolderState;
+use parallelogram\cache\diagnostics\IncludeCheck;
 use parallelogram\cache\diagnostics\PagesCheck;
 use parallelogram\cache\diagnostics\QueueCheck;
 use parallelogram\cache\diagnostics\ServingCheck;
@@ -39,6 +40,7 @@ final readonly class Diagnostics
         private ServingProbeInterface $probe,
         private DateTimeImmutable $now,
         private ?EdgeApiInterface $edge = null,
+        private ?string $includeFlag = null,
     ) {}
 
     /**
@@ -70,6 +72,7 @@ final readonly class Diagnostics
             $this->queue(),
             UntaggedCheck::of(...DiagnosticsQueries::untagged()),
             $this->serving(),
+            ...$this->include(),
             $this->edge(),
         ];
     }
@@ -93,6 +96,17 @@ final readonly class Diagnostics
         };
 
         return FolderCheck::of($state, $folder);
+    }
+
+    /**
+     * The include check, left out while edge caching is on: PHP then sends
+     * every page and the include serves none.
+     *
+     * @return list<Check>
+     */
+    private function include(): array
+    {
+        return $this->settings->edgeCaching ? [] : [IncludeCheck::of($this->includeFlag)];
     }
 
     private function pages(): Check

@@ -19,6 +19,7 @@ use PHPUnit\Framework\TestCase;
 use Throwable;
 use yii\base\InvalidValueException;
 
+use function putenv;
 use function str_contains;
 
 /**
@@ -60,6 +61,27 @@ final class CacheUtilityTest extends TestCase
             ['Cache', 'bolt', 'p-cache'],
             [CacheUtility::displayName(), CacheUtility::icon(), CacheUtility::id()],
         );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function saysNginxHasTheIncludeWhenItTellsPhpSo(): void
+    {
+        self::signInAsAdmin();
+        putenv('P_CACHE_INCLUDE=1');
+
+        try {
+            $html = CacheUtility::contentHtml();
+        } finally {
+            putenv('P_CACHE_INCLUDE');
+        }
+
+        static::assertSame([true, false], [
+            str_contains($html, 'nginx has the include and serves cached pages without PHP'),
+            str_contains($html, 'nginx isn’t serving cached pages yet'),
+        ]);
     }
 
     /**

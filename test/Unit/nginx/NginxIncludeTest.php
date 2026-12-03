@@ -52,6 +52,13 @@ final class NginxIncludeTest extends TestCase
                     "~^/static/p\-cache/" "hit (nginx)";
                     default "";
                 }
+                # Tells PHP whether a site has the include, for the control panel: pass it with
+                # `fastcgi_param P_CACHE_INCLUDE $p_cache_include;` in the PHP location.
+                # Empty for sites that don't use it.
+                map $p_cache_scheme $p_cache_include {
+                    default "";
+                    "~." "1";
+                }
 
                 NGINX,
             (new NginxInclude('/static/p-cache/', [], 'bypass'))->forHttpBlock(),

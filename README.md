@@ -107,6 +107,14 @@ map $uri $p_cache_hit {
 }
 ```
 
+The same output also holds a second map, `$p_cache_include`, which is `1` for a site that has the include and empty for any other. Pass it to PHP from the PHP location, for example in the shared `php-fpm.conf`:
+
+```nginx
+fastcgi_param P_CACHE_INCLUDE $p_cache_include;
+```
+
+The control panel reads it from the request it is already serving, so its "nginx include" check needs no extra request and works behind a CDN. Without the line it says it can't tell and shows what to add.
+
 Install it once per server, outside every `server {}` block (for example as `/etc/nginx/conf.d/p-cache.conf`), however many sites use it. Defining the map twice is an error. Sites with different cache folders need one line each in the same map.
 
 Then add the header once, where it applies to every site:

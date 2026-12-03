@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace parallelogram\cache\nginx;
 
 use parallelogram\cache\capture\CacheHeader;
+use parallelogram\cache\diagnostics\IncludeCheck;
 use parallelogram\cache\edge\EdgeTags;
 
 use function implode;
@@ -84,6 +85,13 @@ final readonly class NginxInclude
             '    volatile;',
             "    \"~^{$folder}\" \"{$hit}\";",
             '    default "";',
+            '}',
+            '# Tells PHP whether a site has the include, for the control panel: pass it with',
+            '# `fastcgi_param ' . IncludeCheck::PARAM . ' $p_cache_include;` in the PHP location.',
+            '# Empty for sites that don\'t use it.',
+            'map $p_cache_scheme $p_cache_include {',
+            '    default "";',
+            '    "~." "1";',
             '}',
         ]) . "\n";
     }

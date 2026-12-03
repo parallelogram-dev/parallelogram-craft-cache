@@ -92,14 +92,14 @@
     <div id="p-cache-server" class="p-cache-panel hidden">
         <p class="{{ nginxInUse ? 'success' : 'light' }}">
             {{ nginxInUse
-                ? 'The server is using these: nginx sent a cached page without PHP.'|t('p-cache')
+                ? 'The server is using these: nginx has the include and serves cached pages without PHP.'|t('p-cache')
                 : 'nginx isn’t serving cached pages yet; PHP does until these are installed.'|t('p-cache') }}
         </p>
         <details class="p-cache-server">
             <summary>{{ 'Server setup (for developers)'|t('p-cache') }}</summary>
 
             {% for snippet in [
-                { id: 'p-cache-http', text: http, rows: 7, intro: 'Put this map in the http block once per server (for example /etc/nginx/conf.d/p-cache.conf). It marks pages nginx sends from the cache with X-P-Cache: hit (nginx).'|t('p-cache') },
+                { id: 'p-cache-http', text: http, rows: 14, intro: 'Put these maps in the http block once per server (for example /etc/nginx/conf.d/p-cache.conf). The first marks pages nginx sends from the cache with X-P-Cache: hit (nginx); the second lets this page see that a site has the include, once the PHP location passes it on with fastcgi_param P_CACHE_INCLUDE $p_cache_include;.'|t('p-cache') },
                 { id: 'p-cache-shared', text: shared, rows: 22, intro: 'Include this in the site’s server block, after a shared Craft include that serves $cache_path first:'|t('p-cache') },
                 { id: 'p-cache-standalone', text: standalone, rows: 24, intro: 'Or, for a site without one, this standalone form with its own location block:'|t('p-cache') },
             ] %}

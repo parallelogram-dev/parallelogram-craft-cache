@@ -115,6 +115,20 @@ final class DiagnosticsTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function leavesTheIncludeCheckOutWhileEdgeCachingIsOn(): void
+    {
+        $this->plugin()->setSettings(['edgeCaching' => true]);
+
+        static::assertArrayNotHasKey(
+            'nginx include',
+            self::statuses($this->diagnostics(new ScriptedProbe(), new RecordingEdgeApi(), includeFlag: '')->checks()),
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function reportsAnUnwritableFolderAndCachingTurnedOff(): void
     {
         Craft::setAlias('@webroot', path: '/p-cache-missing-root');
@@ -145,6 +159,7 @@ final class DiagnosticsTest extends TestCase
                     'Re-warming'                 => 'ok',
                     'Pages without element tags' => 'ok',
                     'Serving'                    => 'info',
+                    'nginx include'              => 'info',
                     'Cloudflare'                 => 'info',
                 ],
                 [],
@@ -192,6 +207,7 @@ final class DiagnosticsTest extends TestCase
                     'Re-warming'                 => 'warning',
                     'Pages without element tags' => 'warning',
                     'Serving'                    => 'ok',
+                    'nginx include'              => 'info',
                     'Cloudflare'                 => 'info',
                 ],
                 ['https://a/feed'],
@@ -222,6 +238,23 @@ final class DiagnosticsTest extends TestCase
                     title: 'Cloudflare',
                 )->status,
                 self::find($this->diagnostics(new ScriptedProbe())->checks(), title: 'Cloudflare')->status,
+            ],
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function seesTheIncludeFromWhatNginxPassedWithoutAnyRequest(): void
+    {
+        $probe = new ScriptedProbe();
+
+        static::assertSame(
+            [CheckStatus::Ok, []],
+            [
+                self::find($this->diagnostics($probe, includeFlag: '1')->checks(), title: 'nginx include')->status,
+                $probe->urls,
             ],
         );
     }
@@ -264,9 +297,18 @@ final class DiagnosticsTest extends TestCase
     /**
      * @throws Exception
      */
-    private function diagnostics(ScriptedProbe $probe, ?RecordingEdgeApi $edge = null): Diagnostics
-    {
-        return new Diagnostics($this->plugin()->getSettings(), $probe, new DateTimeImmutable(), $edge);
+    private function diagnostics(
+        ScriptedProbe $probe,
+        ?RecordingEdgeApi $edge = null,
+        ?string $includeFlag = null,
+    ): Diagnostics {
+        return new Diagnostics(
+            $this->plugin()->getSettings(),
+            $probe,
+            new DateTimeImmutable(),
+            $edge,
+            $includeFlag,
+        );
     }
 
     /**

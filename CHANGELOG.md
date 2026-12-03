@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc2 - 2026-12-04
+
+### Added
+
+- The Cache panel tells whether nginx has the include without requesting a page. `php craft p-cache/nginx --http` also prints a map, `$p_cache_include`, that is `1` for a site that has the include; passing it to PHP with `fastcgi_param P_CACHE_INCLUDE $p_cache_include;` in the PHP location shows an "nginx include" check, and the panel's server setup message follows it. The panel used to learn this only by requesting a cached page over its public URL, which fails when a CDN such as Cloudflare challenges the server's own request. Sites that don't pass the flag see an informational line saying how to, and nothing changes for them otherwise.
+
 ## 1.0.0-rc1 - 2026-12-03
 
 ### Changed

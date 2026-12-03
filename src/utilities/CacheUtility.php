@@ -17,6 +17,7 @@ use parallelogram\cache\craft\HttpServingProbe;
 use parallelogram\cache\craft\Services;
 use parallelogram\cache\diagnostics\Check;
 use parallelogram\cache\diagnostics\CheckStatus;
+use parallelogram\cache\diagnostics\IncludeCheck;
 use parallelogram\cache\diagnostics\ServingCheck;
 use parallelogram\cache\jobs\WarmJob;
 use parallelogram\cache\Plugin;
@@ -27,6 +28,7 @@ use Twig\Error\SyntaxError;
 use yii\base\Exception;
 
 use function assert;
+use function getenv;
 use function in_array;
 
 /**
@@ -72,6 +74,7 @@ final class CacheUtility extends Utility
                 $settings,
                 new HttpServingProbe(Craft::createGuzzleClient()),
                 new DateTimeImmutable(),
+                includeFlag: self::includeFlag(),
             ))->checks();
 
             $variables += [
@@ -106,8 +109,19 @@ final class CacheUtility extends Utility
     }
 
     /**
-     * Whether a cached page came back from nginx without PHP, which only
-     * happens once the server uses the include.
+     * What nginx passed PHP as `P_CACHE_INCLUDE`, or null when the PHP
+     * location doesn't pass it.
+     */
+    private static function includeFlag(): ?string
+    {
+        $flag = getenv(IncludeCheck::PARAM);
+
+        return false === $flag ? null : $flag;
+    }
+
+    /**
+     * Whether nginx has the include: a cached page came back from it without
+     * PHP, or it told PHP so with `P_CACHE_INCLUDE`.
      *
      * @param list<Check> $checks
      */
@@ -116,7 +130,8 @@ final class CacheUtility extends Utility
         return Lists::any(
             $checks,
             static fn(Check $check): bool => (
-                ServingCheck::TITLE === $check->title && CheckStatus::Ok === $check->status
+                in_array($check->title, [ServingCheck::TITLE, IncludeCheck::TITLE], strict: true)
+                && CheckStatus::Ok === $check->status
             ),
         );
     }
