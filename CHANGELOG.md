@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The Craft suite failed on the first run after a fresh install. Plugin install migrations echo their progress, which counts as sent headers in the CLI, so every session opened later in the run threw. The bootstrap now discards that output. It went unnoticed locally because only the first run installs, and it would have made CI red every time, since CI always installs then runs once.
+
+### Added
+- CI runs the Craft integration suite, the way `craft-images` already does: it needs a `SANDBOX_TOKEN` secret with read access to `parallelogram-dev/parallelogram-craft-sandbox`, and without it the job warns and skips rather than failing.
+
+### Changed
+- mago is pinned to 1.62.0, matching the rest of the plugins. The constraint was `^1.59`, so CI's `latest` legs floated: 1.63.0's release binary 404s, which is what had been failing here.
+
 ## 1.0.0-rc2 - 2026-12-04
 
 ### Added

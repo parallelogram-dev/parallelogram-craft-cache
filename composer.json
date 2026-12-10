@@ -28,7 +28,7 @@
         "parallelogram/craft-kit": "^0.2 || *@dev"
     },
     "require-dev": {
-        "carthage-software/mago": "^1.59",
+        "carthage-software/mago": "1.62.0",
         "phpunit/phpunit": "^12.0"
     },
     "autoload": {

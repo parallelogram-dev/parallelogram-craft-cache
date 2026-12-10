@@ -43,8 +43,18 @@ $app->getProjectConfig()->writeYamlAutomatically = false;
  * YAML writes are off), which console commands run by the suite rely on.
  */
 if (! $app->getPlugins()->isPluginInstalled('p-cache')) {
-    $app->getPlugins()->installPlugin('p-cache');
-    $app->getProjectConfig()->saveModifiedConfigData();
+    // Install migrations echo their progress (yii\db\Migration::beginCommand). In the
+    // CLI that counts as headers already sent, so every session opened later in the run
+    // throws. Only the first run after a fresh install installs, which is why CI, which
+    // always installs then runs once, saw this and a second local run never did.
+    ob_start();
+
+    try {
+        $app->getPlugins()->installPlugin('p-cache');
+        $app->getProjectConfig()->saveModifiedConfigData();
+    } finally {
+        ob_end_clean();
+    }
 }
 
 /*

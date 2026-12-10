@@ -60,3 +60,80 @@ jobs:
           files: coverage.xml
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true
+
+  craft:
+    name: Craft integration suite
+    runs-on: ubuntu-latest
+    env:
+      HAS_SANDBOX_TOKEN: ${{ secrets.SANDBOX_TOKEN != '' }}
+      CRAFT_ENVIRONMENT: dev
+      CRAFT_SECURITY_KEY: ci-only-not-a-secret
+      CRAFT_DB_DRIVER: mysql
+      CRAFT_DB_SERVER: 127.0.0.1
+      CRAFT_DB_PORT: '3306'
+      CRAFT_DB_USER: root
+      CRAFT_DB_PASSWORD: root
+      CRAFT_DB_DATABASE: craft_images_test
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: craft_images_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - name: Explain a skip
+        if: env.HAS_SANDBOX_TOKEN != 'true'
+        run: |
+          echo "::warning title=Craft suite skipped::Add a SANDBOX_TOKEN secret with read access to parallelogram-dev/parallelogram-craft-sandbox to run the Craft integration suite."
+
+      - uses: actions/checkout@v4
+        if: env.HAS_SANDBOX_TOKEN == 'true'
+        with:
+          path: parallelogram-craft-cache
+
+      - name: Check out the sandbox site
+        if: env.HAS_SANDBOX_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: parallelogram-dev/parallelogram-craft-sandbox
+          token: ${{ secrets.SANDBOX_TOKEN }}
+          path: parallelogram-craft-sandbox
+
+      - uses: shivammathur/setup-php@v2
+        if: env.HAS_SANDBOX_TOKEN == 'true'
+        with:
+          php-version: '8.3'
+          extensions: bcmath, curl, dom, intl, mbstring, pdo_mysql, zip
+          tools: composer:v2
+
+      - name: Install the sandbox with this plugin only
+        if: env.HAS_SANDBOX_TOKEN == 'true'
+        working-directory: parallelogram-craft-sandbox
+        run: |
+          php -r '
+            $c = json_decode(file_get_contents("composer.json"), true);
+            $keep = ["craftcms/cms", "parallelogram/craft-cache", "parallelogram/craft-kit", "parallelogram/craft-images", "vlucas/phpdotenv"];
+            $c["require"] = array_intersect_key($c["require"], array_flip($keep));
+            $c["require"]["parallelogram/craft-kit"] = "^0.2";
+            $c["require"]["parallelogram/craft-images"] = "^0.1";
+            $c["repositories"] = [["type" => "path", "url" => "../parallelogram-craft-cache", "options" => ["symlink" => true]]];
+            $c["autoload-dev"]["psr-4"] = array_intersect_key($c["autoload-dev"]["psr-4"], ["parallelogram\\cache\\test\\" => 1]);
+            file_put_contents("composer.json", json_encode($c, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+          '
+          rm -f composer.lock
+          composer install --no-interaction --no-progress
+          touch .env
+          mkdir -p storage/runtime
+          bash ../parallelogram-craft-cache/test/Craft/install-test-db.sh
+
+      - name: Craft suite
+        if: env.HAS_SANDBOX_TOKEN == 'true'
+        working-directory: parallelogram-craft-sandbox
+        run: vendor/bin/phpunit -c vendor/parallelogram/craft-cache/phpunit.craft.xml
