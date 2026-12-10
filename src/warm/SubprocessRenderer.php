@@ -7,7 +7,6 @@ namespace parallelogram\cache\warm;
 use JsonException;
 use Override;
 
-use function array_search;
 use function fclose;
 use function feof;
 use function hrtime;
@@ -78,8 +77,7 @@ final readonly class SubprocessRenderer implements PageRendererInterface
             $except = null;
             stream_select($read, $write, $except, seconds: 0, microseconds: max(1, (int) ($left / 1000)));
 
-            foreach ($read as $pipe) {
-                $index = array_search($pipe, $open, strict: true);
+            foreach ($read as $index => $pipe) {
                 $chunk = (string) stream_get_contents($pipe);
 
                 $stderr .= 2 === $index ? $chunk : '';

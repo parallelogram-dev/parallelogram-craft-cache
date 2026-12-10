@@ -5,6 +5,9 @@
 ### Fixed
 - The Craft suite failed on the first run after a fresh install. Plugin install migrations echo their progress, which counts as sent headers in the CLI, so every session opened later in the run threw. The bootstrap now discards that output. It went unnoticed locally because only the first run installs, and it would have made CI red every time, since CI always installs then runs once.
 
+### Fixed
+- The warm renderer searched for each ready pipe's index with `array_search()`, which can return `false`. Nothing had gone wrong in practice, but `false` is the key `0`, so a miss would have closed standard output instead of the pipe that finished, and sent that pipe's text to the wrong stream. `stream_select()` already preserves the keys it is given, so the index is now read from the loop and the search is gone.
+
 ### Added
 - CI runs the Craft integration suite, the way `craft-images` already does: it needs a `SANDBOX_TOKEN` secret with read access to `parallelogram-dev/parallelogram-craft-sandbox`, and without it the job warns and skips rather than failing.
 

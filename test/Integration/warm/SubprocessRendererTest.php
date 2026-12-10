@@ -47,6 +47,18 @@ final class SubprocessRendererTest extends TestCase
         );
     }
 
+    /**
+     * Both pipes stay open together only when the script writes to both, and
+     * that is the only case where reading them apart matters: the result
+     * marker is looked for in standard output alone, so output arriving on the
+     * wrong pipe loses it and turns a cached page into a failure.
+     */
+    #[Test]
+    public function findsTheResultOnStandardOutputWhileStandardErrorAlsoHasSomething(): void
+    {
+        static::assertEquals(WarmOutcome::cached(self::URL), self::renderer('prints-on-both')->render(self::URL));
+    }
+
     #[Test]
     public function passesTheRootAndTheUrlToTheScript(): void
     {
@@ -87,6 +99,18 @@ final class SubprocessRendererTest extends TestCase
             $outcome->status,
             $outcome->detail,
         ]);
+    }
+
+    /**
+     * The other direction: with no marker, the reason comes from standard
+     * error, and the page on standard output is not mistaken for it.
+     */
+    #[Test]
+    public function reportsStandardErrorRatherThanThePageWhenBothArePrinted(): void
+    {
+        $outcome = self::renderer('fails-on-both', root: '/tmp')->render(self::URL);
+
+        static::assertSame('The render stopped with exit code 3: the real reason', $outcome->detail);
     }
 
     #[Test]
