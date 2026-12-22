@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Security
+- Pages are cached only for the site's own hosts. Craft reads the host from `X-Forwarded-Host` unless `trustedHosts` says otherwise, so a request to a real page with a host of the sender's choosing was cached under that host. Cloudflare refuses to purge a URL outside its zone, so one such page failed every purge job that carried it, and the failure repeated until the page was removed. A trailing-dot host (`example.com.`) did the same. The planner now refuses any host that isn't a site's own, so such a request renders normally but is never stored, tagged or purged. The new `allowedHosts` setting overrides the default of the sites' base URLs, which is unchecked for a site whose base URL is `@web`. Updating removes the pages stored under other hosts and the purges waiting for them, and `p-cache/prune` does the same on demand.
+
 ### Fixed
 - The Craft suite failed on the first run after a fresh install. Plugin install migrations echo their progress, which counts as sent headers in the CLI, so every session opened later in the run threw. The bootstrap now discards that output. It went unnoticed locally because only the first run installs, and it would have made CI red every time, since CI always installs then runs once.
 
@@ -9,8 +12,8 @@
 - The warm renderer searched for each ready pipe's index with `array_search()`, which can return `false`. Nothing had gone wrong in practice, but `false` is the key `0`, so a miss would have closed standard output instead of the pipe that finished, and sent that pipe's text to the wrong stream. `stream_select()` already preserves the keys it is given, so the index is now read from the loop and the search is gone.
 
 ### Added
+- The README explains which host is cached, with the nginx and `trustedHosts` fixes for `X-Forwarded-Host`.
 - CI runs the Craft integration suite, the way `craft-images` already does: it needs a `SANDBOX_TOKEN` secret with read access to `parallelogram-dev/parallelogram-craft-sandbox`, and without it the job warns and skips rather than failing.
-- The README has a "Which host is cached" section. Pages are stored under the host Craft reports, and Craft reads `X-Forwarded-Host` from any sender unless `trustedHosts` says otherwise, so a request to a real page with a host of the sender's choosing is cached under that host, and Cloudflare then refuses every purge that includes it. The section shows how to close this at nginx (`fastcgi_param HTTP_X_FORWARDED_HOST $host;`) or with `trustedHosts`, how to redirect trailing-dot hosts, and how to find and remove pages stored under another host. The plugin doesn't yet refuse such pages itself.
 
 ### Changed
 - mago is pinned to 1.62.0, matching the rest of the plugins. The constraint was `^1.59`, so CI's `latest` legs floated: 1.63.0's release binary 404s, which is what had been failing here.

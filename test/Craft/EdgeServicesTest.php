@@ -121,7 +121,7 @@ final class EdgeServicesTest extends TestCase
     #[Test]
     public function tagsTheCachedPagePhpSends(): void
     {
-        $settings = new Settings(['edgeCaching' => true, 'edgeTagPrefix' => 'if']);
+        $settings = new Settings(['edgeCaching' => true, 'edgeTagPrefix' => 'if', 'allowedHosts' => ['example.test']]);
         (new DbPageIndex())->record(
             new CachedPage('https/example.test/news/index.html', 'https://example.test/news', (int) self::site()->id),
             ['element::4'],

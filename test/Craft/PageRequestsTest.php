@@ -6,6 +6,7 @@ namespace parallelogram\cache\test\Craft;
 
 use craft\models\Site;
 use Override;
+use parallelogram\cache\capture\HostRules;
 use parallelogram\cache\capture\PagePlanner;
 use parallelogram\cache\capture\QueryRules;
 use parallelogram\cache\capture\UriPattern;
@@ -105,6 +106,23 @@ final class PageRequestsTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function neitherServesNorStoresAPageForAHostTheSiteDoesNotOwn(): void
+    {
+        $this->files->write(
+            'https/example.test/news/index.html',
+            contents: '<p>News</p><!-- Cached by Parallelogram Cache, build 7 -->',
+        );
+
+        static::assertSame([null, false], [
+            $this->requests(new HostRules(['other.test']))->start(self::stubRequest(), self::site()),
+            $this->capture->isCapturing(),
+        ]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function servesACurrentCachedPage(): void
     {
         $this->files->write(
@@ -131,10 +149,14 @@ final class PageRequestsTest extends TestCase
         );
     }
 
-    private function requests(): PageRequests
+    private function requests(HostRules $hosts = new HostRules()): PageRequests
     {
         return new PageRequests(
-            new PagePlanner(new UriRules([new UriPattern('*')], [new UriPattern('^private')]), new QueryRules()),
+            new PagePlanner(
+                new UriRules([new UriPattern('*')], [new UriPattern('^private')]),
+                new QueryRules(),
+                $hosts,
+            ),
             $this->files,
             new Stamp('7'),
             $this->capture,

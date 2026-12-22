@@ -85,8 +85,10 @@ trait UsesCraftAppTrait
         Craft::$app->getCache()?->delete(Refreshes::FLAG);
         Craft::$app->getCache()?->delete(EdgePurges::FLAG);
         $this->originalSettings = $this->plugin()->getSettings()->toArray();
-        $this->originalWebRoot  = Craft::getAlias('@webroot');
-        $this->webRoot          = sys_get_temp_dir() . '/p-cache-web-' . bin2hex(random_bytes(6));
+        // The fake requests come from these hosts, which aren't the sandbox site's own
+        $this->plugin()->setSettings(['allowedHosts' => ['example.test', 'a']]);
+        $this->originalWebRoot = Craft::getAlias('@webroot');
+        $this->webRoot         = sys_get_temp_dir() . '/p-cache-web-' . bin2hex(random_bytes(6));
         Craft::setAlias('@webroot', $this->webRoot);
     }
 

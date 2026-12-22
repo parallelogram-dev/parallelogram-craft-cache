@@ -64,7 +64,11 @@ final readonly class EdgePurges
         $tags = EdgeServices::tags($plugin->getSettings());
         self::queueSafely(
             $purges ?? EdgeServices::purges(),
-            EdgePurge::of(PurgeScope::of($event->tags, Services::EVERYTHING_TAGS), $tags, $event->urls),
+            EdgePurge::of(
+                PurgeScope::of($event->tags, Services::EVERYTHING_TAGS),
+                $tags,
+                HostServices::rules($plugin->getSettings())->only($event->urls),
+            ),
         );
     }
 

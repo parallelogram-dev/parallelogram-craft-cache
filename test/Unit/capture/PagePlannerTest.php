@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace parallelogram\cache\test\Unit\capture;
 
+use parallelogram\cache\capture\HostRules;
 use parallelogram\cache\capture\Location;
 use parallelogram\cache\capture\PagePlanner;
 use parallelogram\cache\capture\PlannedPage;
@@ -28,6 +29,7 @@ use function sha1;
 #[CoversClass(PagePlanner::class)]
 #[CoversClass(PlannedPage::class)]
 #[UsesClass(Location::class)]
+#[UsesClass(HostRules::class)]
 #[UsesClass(QueryDecision::class)]
 #[UsesClass(QueryRules::class)]
 #[UsesClass(UriPattern::class)]
@@ -90,6 +92,25 @@ final class PagePlannerTest extends TestCase
                 'http://example.test/news?page=2',
             ),
             self::planner()->plan(new Location('http', 'example.test', 'news', ['page' => '2']), siteUid: 'site'),
+        );
+    }
+
+    #[Test]
+    public function refusesAHostTheSiteDoesNotOwn(): void
+    {
+        $planner = new PagePlanner(
+            new UriRules([new UriPattern('*')], []),
+            new QueryRules(),
+            new HostRules(['example.test']),
+        );
+
+        static::assertSame(
+            [null, null, true],
+            [
+                $planner->plan(new Location('https', 'rt.cindy.cat', 'swimmers'), siteUid: 'site'),
+                $planner->plan(new Location('https', 'example.test.', 'swimmers'), siteUid: 'site'),
+                null !== $planner->plan(new Location('https', 'example.test', 'swimmers'), siteUid: 'site'),
+            ],
         );
     }
 

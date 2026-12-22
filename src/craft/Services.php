@@ -88,6 +88,7 @@ final class Services
         return new PagePlanner(
             $settings->uriRules(),
             $settings->queryRules(Craft::$app->getConfig()->getGeneral()->getPageTrigger()),
+            HostServices::rules($settings),
         );
     }
 

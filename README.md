@@ -149,31 +149,31 @@ Pages that can't be cached at all (previews, actions, other methods, unknown que
 
 ## Which host is cached
 
-Pages are stored under the host Craft reports for the request, so what Craft trusts decides what can be cached. Craft reads the host from `Host`, and from `X-Forwarded-Host` too unless `trustedHosts` limits who may send it. A visitor who sends `X-Forwarded-Host: other.example` to a site with neither safeguard gets a page stored for `https://other.example/…`. Nothing is served wrongly, since only requests for that host read it back, but Cloudflare refuses to purge URLs outside the zone, so one such page fails every purge job until it's removed. nginx logs the request as a normal one, so it leaves no trace there.
+The plugin only caches pages for the site's own hosts. By default that is the host of each site's base URL, so a site whose base URL is `$PRIMARY_SITE_URL` caches `example.com` and nothing else. A request for any other host still renders normally; it just isn't stored, tagged or sent to Cloudflare as cacheable, and a purge never lists its URL.
 
-Close it at the web server, for every site at once. Where nginx passes requests to PHP-FPM, replace the header with the real host (an empty value isn't sent, so the visitor's header would get through):
+This matters because Craft reads the host from `X-Forwarded-Host` as well as `Host` unless `trustedHosts` limits who may send it. Without a check, a request to a real page with `X-Forwarded-Host: other.example` stored a page for `https://other.example/…`. Cloudflare refuses to purge a URL outside the zone, so one such page failed every purge job that carried it. nginx logs these as ordinary requests. A trailing dot (`example.com.`) is the same: nginx treats it as the same host, but it doesn't match the site's host here.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `allowedHosts` | `[]` | Host names or URLs, each taking `$ENV_VAR`. Empty uses the hosts of the sites' base URLs. |
+
+Hosts compare in lower case without the port. When a site's base URL isn't absolute (`@web`), its host comes from the request, so no host is refused; set `allowedHosts` to get the check. A site that is served on two hosts, such as `example.com` and `www.example.com`, caches only the one it lists; list both, or redirect one to the other.
+
+Existing pages for other hosts, and purges waiting for them, are removed by the update (`php craft up`), and `php craft p-cache/prune` removes them on demand.
+
+It's still worth closing the header at the web server, so Craft never sees it. Where nginx passes requests to PHP-FPM, replace the header with the real host (an empty value isn't sent, so the visitor's header would get through):
 
 ```nginx
 fastcgi_param HTTP_X_FORWARDED_HOST $host;
 ```
 
-Or set `trustedHosts` in Craft's `config/general.php` to the proxies you accept it from. Behind Cloudflare, nginx only needs to accept connections from Cloudflare's ranges, and Cloudflare sends the correct `Host`.
-
-A request with a trailing dot (`example.com.`) reaches the same `server {}` block, because nginx ignores the dot when matching `server_name`, and is stored as its own page the same way. Redirect it in the server block:
+Or set `trustedHosts` in Craft's `config/general.php` to the proxies you accept it from. Redirect the trailing-dot form in the server block if you want it gone:
 
 ```nginx
 if ($http_host ~ "\.(:[0-9]+)?$") {
     return 301 https://example.com$request_uri;
 }
 ```
-
-To find pages stored under a host that isn't the site's:
-
-```sql
-SELECT substring_index(substring_index(url, '/', 3), '/', -1) AS host, COUNT(*) FROM pcache_pages GROUP BY host;
-```
-
-Delete the rows for any other host, and the matching folder under `cache/p-cache/{scheme}/`.
 
 ## Logged-in visitors
 
@@ -428,6 +428,7 @@ All settings deploy with project config, or can be set in `config/p-cache.php`:
 | `warmTimeout` | `60` | Seconds a page may take to render while warming. |
 | `warmBaseUrl` | `''` | The URL used for `@web` on the command line (warming, sweeping, queue runners), where there's no request to read it from. Takes `$ENV_VAR`. Empty uses `DEFAULT_SITE_URL`, or the primary site's base URL when that's absolute. A web request's own `@web` is never changed. |
 | `phpBinary` | `''` | The PHP command-line binary for warming renders. Empty uses the running one, or `php` on the `PATH` under PHP-FPM. |
+| `allowedHosts` | `[]` | Hosts whose pages may be cached. Empty uses the hosts of the sites' base URLs. See [Which host is cached](#which-host-is-cached). |
 | `edgeCaching` | `false` | Let Cloudflare keep cached pages at the edge, purged by tag. |
 | `cloudflareZoneId` | `''` | The zone ID, or `$CLOUDFLARE_ZONE_ID`. |
 | `cloudflareApiToken` | `''` | `$CLOUDFLARE_API_TOKEN`: a token with Cache Purge and Zone Read. |

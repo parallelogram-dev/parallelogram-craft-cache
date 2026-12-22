@@ -12,7 +12,7 @@ use function str_contains;
 
 /**
  * Decides whether a page at a location can be cached, and if so where its
- * file goes.
+ * file goes. A host the site doesn't own is never cached.
  *
  * Files sit under `{scheme}/{host}/{path}/`, which the generated nginx
  * include can find from the request alone: `index.html` for the page itself
@@ -27,6 +27,7 @@ final readonly class PagePlanner
     public function __construct(
         private UriRules $uris,
         private QueryRules $queries,
+        private HostRules $hosts = new HostRules(),
     ) {}
 
     /**
@@ -55,7 +56,11 @@ final readonly class PagePlanner
 
     public function plan(Location $location, string $siteUid): ?PlannedPage
     {
-        if (! self::isSafe($location) || ! $this->uris->allows($siteUid, $location->path)) {
+        if (
+            ! self::isSafe($location)
+            || ! $this->hosts->allows($location->host)
+            || ! $this->uris->allows($siteUid, $location->path)
+        ) {
             return null;
         }
 

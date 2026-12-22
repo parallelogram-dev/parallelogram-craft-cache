@@ -80,6 +80,22 @@ final class EdgePurgesTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function leavesOutUrlsOfHostsTheSiteDoesNotOwn(): void
+    {
+        $this->plugin()->setSettings(['edgeCaching' => true, 'allowedHosts' => ['example.test']]);
+
+        $this->plugin()->trigger(Plugin::EVENT_AFTER_PURGE, new PagesPurgedEvent([
+            'urls' => ['https://example.test/news', 'https://rt.cindy.cat/swimmers', 'https://example.test./'],
+            'tags' => ['element::1'],
+        ]));
+
+        static::assertSame(['https://example.test/news'], (new DbPendingPurges())->peek(10)->urls);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function leavesTheEdgeAloneWhileEdgeCachingIsOff(): void
     {
         $pending = new InMemoryPendingPurges();
