@@ -38,10 +38,6 @@ final class PruneHostsTest extends TestCase
 {
     use UsesCraftAppTrait;
 
-    private string $baseUrl = '';
-
-    private string $webAlias = '';
-
     private int $siteId = 0;
 
     /**
@@ -50,9 +46,7 @@ final class PruneHostsTest extends TestCase
     #[Test]
     public function leavesEverythingWhenTheSitesBaseUrlTakesItsHostFromTheRequest(): void
     {
-        Craft::$app->getSites()->getPrimarySite()->setBaseUrl('@web');
-        Craft::setAlias('@web', null);
-        $this->plugin()->setSettings(['allowedHosts' => []]);
+        $this->useRequestHost();
         $this->cache('https://rt.cindy.cat/swimmers');
         (new DbPendingPurges())->add(new EdgePurge([], ['https://rt.cindy.cat/swimmers']));
 
@@ -73,14 +67,14 @@ final class PruneHostsTest extends TestCase
     #[Test]
     public function prunesPagesOfOtherHostsAndKeepsTheSitesOwn(): void
     {
-        $this->cache('https://localhost/news');
+        $this->cache('https://example.test/news');
         $this->cache('https://rt.cindy.cat/swimmers');
-        $this->cache('https://localhost./');
+        $this->cache('https://example.test./');
 
         $pruned = HostServices::pruner($this->plugin()->getSettings())->prune();
 
         static::assertSame(
-            [['https://rt.cindy.cat/swimmers', 'https://localhost./'], ['https://localhost/news']],
+            [['https://rt.cindy.cat/swimmers', 'https://example.test./'], ['https://example.test/news']],
             [$pruned, $this->cachedUrls()],
         );
     }
@@ -91,12 +85,11 @@ final class PruneHostsTest extends TestCase
     #[Test]
     public function removesPagesAndWaitingPurgesOfOtherHostsWhenUpdating(): void
     {
-        $this->plugin()->setSettings(['allowedHosts' => []]);
-        $this->cache('https://localhost/news');
+        $this->cache('https://example.test/news');
         $this->cache('https://rt.cindy.cat/swimmers');
         (new DbPendingPurges())->add(
             new EdgePurge(['pc-a'], [
-                'https://localhost/news',
+                'https://example.test/news',
                 'https://rt.cindy.cat/swimmers',
             ]),
         );
@@ -105,7 +98,7 @@ final class PruneHostsTest extends TestCase
             "/Removed 1 cached page\\(s\\) and 1 waiting purge\\(s\\) for hosts the site doesn't own\\./",
         );
 
-        static::assertSame([true, ['https://localhost/news'], ['https://localhost/news'], ['pc-a']], [
+        static::assertSame([true, ['https://example.test/news'], ['https://example.test/news'], ['pc-a']], [
             (new m261222_000000_prune_foreign_host_pages())->safeUp(),
             $this->cachedUrls(),
             (new DbPendingPurges())->peek(10)->urls,
@@ -131,12 +124,9 @@ final class PruneHostsTest extends TestCase
     protected function setUp(): void
     {
         $this->setUpCraft();
-        $this->plugin()->setSettings(['allowedHosts' => []]);
         Db::delete(DbPendingPurges::TABLE);
-        $site           = Craft::$app->getSites()->getPrimarySite();
-        $this->baseUrl  = (string) $site->getBaseUrl(parse: false);
-        $this->siteId   = (int) $site->id;
-        $this->webAlias = (string) Craft::getAlias('@web', throwException: false);
+        $this->setPrimaryBaseUrl('https://example.test/');
+        $this->siteId = (int) Craft::$app->getSites()->getPrimarySite()->id;
     }
 
     /**
@@ -145,8 +135,6 @@ final class PruneHostsTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        Craft::$app->getSites()->getPrimarySite()->setBaseUrl($this->baseUrl);
-        Craft::setAlias('@web', $this->webAlias);
         $this->tearDownCraft();
     }
 

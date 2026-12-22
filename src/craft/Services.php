@@ -83,6 +83,9 @@ final class Services
         );
     }
 
+    /**
+     * @throws Exception When a secrets file can't be read.
+     */
     public static function planner(Settings $settings): PagePlanner
     {
         return new PagePlanner(

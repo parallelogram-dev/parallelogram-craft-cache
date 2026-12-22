@@ -377,6 +377,7 @@ final class PluginTest extends TestCase
     #[Test]
     public function setsWebForTheCommandLine(): void
     {
+        $this->setPrimaryBaseUrl('$PRIMARY_SITE_URL');
         $original = Plugin::getInstance();
         $request  = Craft::$app->getRequest();
         $web      = Craft::getAlias('@web', throwException: false);
@@ -445,6 +446,7 @@ final class PluginTest extends TestCase
     protected function setUp(): void
     {
         $this->setUpCraft();
+        $this->setPrimaryBaseUrl('https://example.test/');
         $this->purged = [];
         $this->plugin()->on(Plugin::EVENT_AFTER_PURGE, function (PagesPurgedEvent $event): void {
             $this->purged[] = $event->urls;

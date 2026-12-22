@@ -25,6 +25,7 @@ final class PruneController extends Controller
 {
     /**
      * @throws StorageException When cached files can't be deleted.
+     * @throws \yii\base\Exception When a secrets file can't be read.
      */
     public function actionIndex(): int
     {

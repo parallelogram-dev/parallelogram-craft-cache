@@ -153,11 +153,11 @@ The plugin only caches pages for the site's own hosts. By default that is the ho
 
 This matters because Craft reads the host from `X-Forwarded-Host` as well as `Host` unless `trustedHosts` limits who may send it. Without a check, a request to a real page with `X-Forwarded-Host: other.example` stored a page for `https://other.example/…`. Cloudflare refuses to purge a URL outside the zone, so one such page failed every purge job that carried it. nginx logs these as ordinary requests. A trailing dot (`example.com.`) is the same: nginx treats it as the same host, but it doesn't match the site's host here.
 
-| Setting | Default | Meaning |
-|---|---|---|
-| `allowedHosts` | `[]` | Host names or URLs, each taking `$ENV_VAR`. Empty uses the hosts of the sites' base URLs. |
+There is nothing to configure. Hosts compare in lower case without the port.
 
-Hosts compare in lower case without the port. When a site's base URL isn't absolute (`@web`), its host comes from the request, so no host is refused; set `allowedHosts` to get the check. A site that is served on two hosts, such as `example.com` and `www.example.com`, caches only the one it lists; list both, or redirect one to the other.
+A site whose base URL is `@web` takes its host from the request, which can't be checked. Such a site is held to the first absolute URL among the `PRIMARY_SITE_URL` and `DEFAULT_SITE_URL` environment variables and the `warmBaseUrl` setting. With none of them set, no host is refused.
+
+A site that is served on two hosts, such as `example.com` and `www.example.com`, caches only the one in its base URL; redirect the other to it.
 
 Existing pages for other hosts, and purges waiting for them, are removed by the update (`php craft up`), and `php craft p-cache/prune` removes them on demand.
 
@@ -428,7 +428,6 @@ All settings deploy with project config, or can be set in `config/p-cache.php`:
 | `warmTimeout` | `60` | Seconds a page may take to render while warming. |
 | `warmBaseUrl` | `''` | The URL used for `@web` on the command line (warming, sweeping, queue runners), where there's no request to read it from. Takes `$ENV_VAR`. Empty uses `DEFAULT_SITE_URL`, or the primary site's base URL when that's absolute. A web request's own `@web` is never changed. |
 | `phpBinary` | `''` | The PHP command-line binary for warming renders. Empty uses the running one, or `php` on the `PATH` under PHP-FPM. |
-| `allowedHosts` | `[]` | Hosts whose pages may be cached. Empty uses the hosts of the sites' base URLs. See [Which host is cached](#which-host-is-cached). |
 | `edgeCaching` | `false` | Let Cloudflare keep cached pages at the edge, purged by tag. |
 | `cloudflareZoneId` | `''` | The zone ID, or `$CLOUDFLARE_ZONE_ID`. |
 | `cloudflareApiToken` | `''` | `$CLOUDFLARE_API_TOKEN`: a token with Cache Purge and Zone Read. |

@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc3 - 2026-12-22
 
 ### Security
-- Pages are cached only for the site's own hosts. Craft reads the host from `X-Forwarded-Host` unless `trustedHosts` says otherwise, so a request to a real page with a host of the sender's choosing was cached under that host. Cloudflare refuses to purge a URL outside its zone, so one such page failed every purge job that carried it, and the failure repeated until the page was removed. A trailing-dot host (`example.com.`) did the same. The planner now refuses any host that isn't a site's own, so such a request renders normally but is never stored, tagged or purged. The new `allowedHosts` setting overrides the default of the sites' base URLs, which is unchecked for a site whose base URL is `@web`. Updating removes the pages stored under other hosts and the purges waiting for them, and `p-cache/prune` does the same on demand.
+- Pages are cached only for the site's own hosts. Craft reads the host from `X-Forwarded-Host` unless `trustedHosts` says otherwise, so a request to a real page with a host of the sender's choosing was cached under that host. Cloudflare refuses to purge a URL outside its zone, so one such page failed every purge job that carried it, and the failure repeated until the page was removed. A trailing-dot host (`example.com.`) did the same. The planner now refuses any host that isn't a site's own, so such a request renders normally but is never stored, tagged or purged. The allowed hosts are those of the sites' base URLs. A site whose base URL is `@web`, which takes its host from the request, is held to `PRIMARY_SITE_URL`, then `DEFAULT_SITE_URL`, then the `warmBaseUrl` setting, and is unchecked when none is set. Updating removes the pages stored under other hosts and the purges waiting for them, and `p-cache/prune` does the same on demand.
 
 ### Fixed
 - The Craft suite failed on the first run after a fresh install. Plugin install migrations echo their progress, which counts as sent headers in the CLI, so every session opened later in the run threw. The bootstrap now discards that output. It went unnoticed locally because only the first run installs, and it would have made CI red every time, since CI always installs then runs once.

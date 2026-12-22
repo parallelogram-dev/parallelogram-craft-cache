@@ -82,7 +82,8 @@ final class EdgePurgesTest extends TestCase
     #[Test]
     public function leavesOutUrlsOfHostsTheSiteDoesNotOwn(): void
     {
-        $this->plugin()->setSettings(['edgeCaching' => true, 'allowedHosts' => ['example.test']]);
+        $this->plugin()->setSettings(['edgeCaching' => true]);
+        $this->setPrimaryBaseUrl('https://example.test/');
 
         $this->plugin()->trigger(Plugin::EVENT_AFTER_PURGE, new PagesPurgedEvent([
             'urls' => ['https://example.test/news', 'https://rt.cindy.cat/swimmers', 'https://example.test./'],
@@ -130,13 +131,13 @@ final class EdgePurgesTest extends TestCase
         $this->plugin()->setSettings(['edgeCaching' => true, 'edgeTagPrefix' => 'if']);
 
         $this->plugin()->trigger(Plugin::EVENT_AFTER_PURGE, new PagesPurgedEvent([
-            'urls' => ['https://a/news'],
+            'urls' => ['https://example.test/news'],
             'tags' => ['element::1'],
         ]));
         $waiting = (new DbPendingPurges())->peek(10);
 
         static::assertSame(
-            [[(new EdgeTags('if'))->of('element::1')], ['https://a/news'], 1],
+            [[(new EdgeTags('if'))->of('element::1')], ['https://example.test/news'], 1],
             [$waiting->tags, $waiting->urls, self::queuedJobs()],
         );
     }
@@ -180,6 +181,7 @@ final class EdgePurgesTest extends TestCase
     protected function setUp(): void
     {
         $this->setUpCraft();
+        $this->setPrimaryBaseUrl('https://example.test/');
         Db::delete(DbPendingPurges::TABLE);
     }
 

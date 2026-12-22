@@ -107,15 +107,6 @@ final class Settings extends Model
     public array $queryParams = [];
 
     /**
-     * Hosts whose pages may be cached, as host names or URLs; each takes
-     * `$ENV_VAR`. Empty uses the hosts of the sites' base URLs, and caches
-     * every host when one of them isn't absolute (`@web`).
-     *
-     * @var list<string>
-     */
-    public array $allowedHosts = [];
-
-    /**
      * Seconds to wait after a purge before warming the purged pages again,
      * so a burst of saves is warmed by one job.
      */

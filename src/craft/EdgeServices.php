@@ -67,6 +67,7 @@ final class EdgeServices
      * @param string|null $served The cached page PHP is sending for the request, if any.
      *
      * @throws InvalidConfigException When the request's path can't be read.
+     * @throws \yii\base\Exception When a secrets file can't be read.
      */
     public static function responses(
         Settings $settings,

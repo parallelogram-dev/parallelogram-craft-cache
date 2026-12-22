@@ -33,6 +33,7 @@ final class m261222_000000_prune_foreign_host_pages extends Migration
 
     /**
      * @throws StorageException When cached files can't be deleted.
+     * @throws \yii\base\Exception When a secrets file can't be read.
      */
     #[Override]
     public function safeUp(): bool

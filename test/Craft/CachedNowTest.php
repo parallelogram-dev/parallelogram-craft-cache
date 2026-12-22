@@ -91,6 +91,7 @@ final class CachedNowTest extends TestCase
     protected function setUp(): void
     {
         $this->setUpCraft();
+        $this->setPrimaryBaseUrl('https://example.test/');
     }
 
     /**

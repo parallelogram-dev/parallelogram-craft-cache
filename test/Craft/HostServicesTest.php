@@ -27,36 +27,78 @@ final class HostServicesTest extends TestCase
      * @throws Throwable
      */
     #[Test]
-    public function readsListedHostsFromEnvironmentVariables(): void
+    public function holdsAnAtWebSiteToDefaultSiteUrlWithoutPrimarySiteUrl(): void
     {
-        $this->plugin()->setSettings(['allowedHosts' => ['$PRIMARY_SITE_URL']]);
+        $this->useRequestHost();
+        $this->setEnv('DEFAULT_SITE_URL', 'https://other.test/');
         $rules = HostServices::rules($this->plugin()->getSettings());
 
-        static::assertSame([true, false], [$rules->allows('localhost'), $rules->allows('example.test')]);
+        static::assertSame([true, false], [$rules->allows('other.test'), $rules->allows('example.test')]);
     }
 
     /**
      * @throws Throwable
      */
     #[Test]
-    public function usesTheHostsOfTheSitesBaseUrlsWhenNoneAreListed(): void
+    public function holdsAnAtWebSiteToPrimarySiteUrl(): void
     {
-        $this->plugin()->setSettings(['allowedHosts' => []]);
+        $this->useRequestHost();
+        $this->setEnv('PRIMARY_SITE_URL', 'https://example.test/');
+        $this->setEnv('DEFAULT_SITE_URL', 'https://other.test/');
         $rules = HostServices::rules($this->plugin()->getSettings());
 
-        static::assertSame([true, false], [$rules->allows('localhost'), $rules->allows('rt.cindy.cat')]);
+        static::assertSame([true, false], [$rules->allows('example.test'), $rules->allows('other.test')]);
     }
 
     /**
      * @throws Throwable
      */
     #[Test]
-    public function usesTheListedHostsInsteadOfTheBaseUrls(): void
+    public function holdsAnAtWebSiteToWarmBaseUrlWithoutEitherVariable(): void
     {
-        $this->plugin()->setSettings(['allowedHosts' => ['https://example.test/']]);
+        $this->useRequestHost();
+        $this->plugin()->setSettings(['warmBaseUrl' => 'https://warm.test/']);
         $rules = HostServices::rules($this->plugin()->getSettings());
 
-        static::assertSame([true, false], [$rules->allows('example.test'), $rules->allows('localhost')]);
+        static::assertSame([true, false], [$rules->allows('warm.test'), $rules->allows('example.test')]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function refusesNoHostForAnAtWebSiteWithNoAbsoluteUrl(): void
+    {
+        $this->useRequestHost();
+        $this->setEnv('PRIMARY_SITE_URL', '/relative');
+        $rules = HostServices::rules($this->plugin()->getSettings());
+
+        static::assertSame([false, true], [$rules->isRestricted(), $rules->allows('rt.cindy.cat')]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function usesTheHostOfAnEnvironmentBaseUrl(): void
+    {
+        $this->setEnv('PRIMARY_SITE_URL', 'https://example.test/');
+        $this->setPrimaryBaseUrl('$PRIMARY_SITE_URL');
+        $rules = HostServices::rules($this->plugin()->getSettings());
+
+        static::assertSame([true, false], [$rules->allows('example.test'), $rules->allows('rt.cindy.cat')]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function usesTheHostsOfTheSitesBaseUrls(): void
+    {
+        $this->setPrimaryBaseUrl('https://example.test/');
+        $rules = HostServices::rules($this->plugin()->getSettings());
+
+        static::assertSame([true, false], [$rules->allows('example.test'), $rules->allows('rt.cindy.cat')]);
     }
 
     /**

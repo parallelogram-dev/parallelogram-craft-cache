@@ -74,6 +74,7 @@ final class PagesControllerTest extends TestCase
     protected function setUp(): void
     {
         $this->setUpCraft();
+        $this->setPrimaryBaseUrl('https://example.test/');
     }
 
     /**

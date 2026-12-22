@@ -52,6 +52,8 @@ final readonly class EdgePurges
 
     /**
      * Queues purging the pages from the edge, when edge caching is on.
+     *
+     * @throws \yii\base\Exception When a secrets file can't be read.
      */
     public static function afterPurge(PagesPurgedEvent $event, ?self $purges = null): void
     {
