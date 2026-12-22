@@ -147,6 +147,34 @@ Every cacheable page says how it was answered:
 
 Pages that can't be cached at all (previews, actions, other methods, unknown query strings) carry no header.
 
+## Which host is cached
+
+Pages are stored under the host Craft reports for the request, so what Craft trusts decides what can be cached. Craft reads the host from `Host`, and from `X-Forwarded-Host` too unless `trustedHosts` limits who may send it. A visitor who sends `X-Forwarded-Host: other.example` to a site with neither safeguard gets a page stored for `https://other.example/…`. Nothing is served wrongly, since only requests for that host read it back, but Cloudflare refuses to purge URLs outside the zone, so one such page fails every purge job until it's removed. nginx logs the request as a normal one, so it leaves no trace there.
+
+Close it at the web server, for every site at once. Where nginx passes requests to PHP-FPM, replace the header with the real host (an empty value isn't sent, so the visitor's header would get through):
+
+```nginx
+fastcgi_param HTTP_X_FORWARDED_HOST $host;
+```
+
+Or set `trustedHosts` in Craft's `config/general.php` to the proxies you accept it from. Behind Cloudflare, nginx only needs to accept connections from Cloudflare's ranges, and Cloudflare sends the correct `Host`.
+
+A request with a trailing dot (`example.com.`) reaches the same `server {}` block, because nginx ignores the dot when matching `server_name`, and is stored as its own page the same way. Redirect it in the server block:
+
+```nginx
+if ($http_host ~ "\.(:[0-9]+)?$") {
+    return 301 https://example.com$request_uri;
+}
+```
+
+To find pages stored under a host that isn't the site's:
+
+```sql
+SELECT substring_index(substring_index(url, '/', 3), '/', -1) AS host, COUNT(*) FROM pcache_pages GROUP BY host;
+```
+
+Delete the rows for any other host, and the matching folder under `cache/p-cache/{scheme}/`.
+
 ## Logged-in visitors
 
 Logging in sets a `p-cache-bypass` cookie, and logging out removes it. While it's present, nginx and the plugin skip the cache entirely, so logged-in visitors never see a cached page or leave one behind. Control panel logins set it too, since the same session is logged in on the front end.

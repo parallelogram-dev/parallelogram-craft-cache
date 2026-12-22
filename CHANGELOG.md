@@ -10,6 +10,7 @@
 
 ### Added
 - CI runs the Craft integration suite, the way `craft-images` already does: it needs a `SANDBOX_TOKEN` secret with read access to `parallelogram-dev/parallelogram-craft-sandbox`, and without it the job warns and skips rather than failing.
+- The README has a "Which host is cached" section. Pages are stored under the host Craft reports, and Craft reads `X-Forwarded-Host` from any sender unless `trustedHosts` says otherwise, so a request to a real page with a host of the sender's choosing is cached under that host, and Cloudflare then refuses every purge that includes it. The section shows how to close this at nginx (`fastcgi_param HTTP_X_FORWARDED_HOST $host;`) or with `trustedHosts`, how to redirect trailing-dot hosts, and how to find and remove pages stored under another host. The plugin doesn't yet refuse such pages itself.
 
 ### Changed
 - mago is pinned to 1.62.0, matching the rest of the plugins. The constraint was `^1.59`, so CI's `latest` legs floated: 1.63.0's release binary 404s, which is what had been failing here.
