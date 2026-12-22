@@ -12,6 +12,7 @@ use parallelogram\cache\craft\PruneServices;
 use parallelogram\cache\craft\Services;
 use parallelogram\cache\index\CachedPage;
 use parallelogram\cache\migrations\m261201_000000_prune_non_canonical_pages;
+use parallelogram\cache\Plugin;
 use parallelogram\cache\test\Trait\SavesEntriesTrait;
 use parallelogram\cache\test\Trait\UsesCraftAppTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -50,6 +51,24 @@ final class PruneTest extends TestCase
         return '' === $query
             ? "https/example.test/{$path}/index.html"
             : "https/example.test/{$path}/index~{$query}.html";
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function doesNothingWhenThePluginIsNotLoaded(): void
+    {
+        $original = Plugin::getInstance();
+        Plugin::setInstance(null);
+
+        try {
+            $result = (new m261201_000000_prune_non_canonical_pages())->safeUp();
+        } finally {
+            Plugin::setInstance($original);
+        }
+
+        static::assertTrue($result);
     }
 
     /**

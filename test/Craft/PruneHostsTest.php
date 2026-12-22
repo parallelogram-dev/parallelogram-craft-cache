@@ -14,6 +14,7 @@ use parallelogram\cache\craft\Services;
 use parallelogram\cache\edge\EdgePurge;
 use parallelogram\cache\index\CachedPage;
 use parallelogram\cache\migrations\m261222_000000_prune_foreign_host_pages;
+use parallelogram\cache\Plugin;
 use parallelogram\cache\test\Trait\UsesCraftAppTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -39,6 +40,24 @@ final class PruneHostsTest extends TestCase
     use UsesCraftAppTrait;
 
     private int $siteId = 0;
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function doesNothingWhenThePluginIsNotLoaded(): void
+    {
+        $original = Plugin::getInstance();
+        Plugin::setInstance(null);
+
+        try {
+            $result = (new m261222_000000_prune_foreign_host_pages())->safeUp();
+        } finally {
+            Plugin::setInstance($original);
+        }
+
+        static::assertTrue($result);
+    }
 
     /**
      * @throws Throwable
