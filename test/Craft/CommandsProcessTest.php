@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace parallelogram\cache\test\Craft;
 
+use Craft;
 use craft\helpers\Db;
 use FilesystemIterator;
 use Override;
@@ -12,7 +13,9 @@ use parallelogram\cache\console\controllers\NginxController;
 use parallelogram\cache\console\controllers\PruneController;
 use parallelogram\cache\console\controllers\SweepController;
 use parallelogram\cache\console\controllers\WarmController;
+use parallelogram\cache\craft\DbPageIndex;
 use parallelogram\cache\craft\DbSweepState;
+use parallelogram\cache\index\CachedPage;
 use parallelogram\cache\test\Trait\RunsCraftCommandsTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -93,6 +96,29 @@ final class CommandsProcessTest extends TestCase
         [$code, $output] = self::execute('p-cache/prune', ['CRAFT_WEB_ROOT' => $this->webRoot]);
 
         static::assertSame([0, true], [$code, str_contains($output, 'Pages pruned: ')]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function prunesPagesStoredUnderAHostTheSiteDoesNotOwn(): void
+    {
+        $index = new DbPageIndex();
+        $page  = new CachedPage(
+            'https/rt.cindy.cat/swimmers/index.html',
+            'https://rt.cindy.cat/swimmers',
+            (int) Craft::$app->getSites()->getPrimarySite()->id,
+        );
+        $index->record($page, ['element::1']);
+
+        try {
+            [$code, $output] = self::execute('p-cache/prune', ['CRAFT_WEB_ROOT' => $this->webRoot]);
+        } finally {
+            $index->remove([$page]);
+        }
+
+        static::assertSame([0, true], [$code, str_contains($output, 'Pages pruned: 1.')]);
     }
 
     /**
