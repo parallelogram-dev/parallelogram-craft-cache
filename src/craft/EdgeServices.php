@@ -16,6 +16,7 @@ use parallelogram\cache\models\Settings;
 use yii\base\InvalidConfigException;
 
 use function assert;
+use function implode;
 use function is_string;
 
 /**
@@ -34,6 +35,19 @@ final class EdgeServices
         );
     }
 
+    /**
+     * @param list<string> $urls
+     */
+    public static function logDropped(array $urls): void
+    {
+        $list = implode(', ', $urls);
+
+        Craft::warning(
+            "Cloudflare refused these URLs, so they were dropped from the purge list: {$list}",
+            category: 'p-cache',
+        );
+    }
+
     public static function pending(): DbPendingPurges
     {
         return new DbPendingPurges();
@@ -49,7 +63,11 @@ final class EdgeServices
 
     public static function purger(Settings $settings): EdgePurger
     {
-        return new EdgePurger(self::pending(), self::api($settings));
+        return new EdgePurger(
+            self::pending(),
+            self::api($settings),
+            dropped: self::logDropped(...),
+        );
     }
 
     public static function purges(): EdgePurges

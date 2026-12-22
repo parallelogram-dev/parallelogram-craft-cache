@@ -120,14 +120,16 @@ final readonly class CloudflareApi implements EdgeApiInterface
             throw new EdgeApiException(self::MISSING);
         }
 
-        $url     = self::BASE . $this->zoneId . '/purge_cache';
-        $problem = '';
+        $url      = self::BASE . $this->zoneId . '/purge_cache';
+        $problem  = '';
+        $rejected = false;
 
         for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
             try {
                 $response = $this->client->request('POST', $url, $this->options($json));
             } catch (GuzzleException $exception) {
-                $problem = "Cloudflare couldn't be reached: {$exception->getMessage()}";
+                $problem  = "Cloudflare couldn't be reached: {$exception->getMessage()}";
+                $rejected = false;
                 ($this->sleep)($attempt);
                 continue;
             }
@@ -138,7 +140,8 @@ final readonly class CloudflareApi implements EdgeApiInterface
                 return;
             }
 
-            $problem = $answer->problem;
+            $problem  = $answer->problem;
+            $rejected = ! $answer->retryable;
 
             if (! $answer->retryable) {
                 break;
@@ -147,6 +150,6 @@ final readonly class CloudflareApi implements EdgeApiInterface
             ($this->sleep)($answer->wait($attempt));
         }
 
-        throw new EdgeApiException($problem);
+        throw new EdgeApiException($problem, $rejected);
     }
 }

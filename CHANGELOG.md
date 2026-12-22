@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc4 - 2026-12-23
+
+### Fixed
+- One URL that Cloudflare rejects no longer fails every purge job. A scanner's address such as `/?page=../../etc/passwd` had been cached under an older release and queued for purging; Cloudflare's firewall answered the batch holding it with a 403 block page, and the queue retried the same batch five times, again and again, so no page in it was ever purged. A purge the API rejects outright, while the token can still read the zone, is now split in halves until the refused URLs are found. The rest are purged, and the refused ones are dropped from the waiting list and logged as a warning (`p-cache` category). At most ten are dropped in one run. A token Cloudflare refuses, a rate limit, or a failure on Cloudflare's side drops nothing: those stay waiting and the job is retried as before.
+
 ## 1.0.0-rc3 - 2026-12-22
 
 ### Security

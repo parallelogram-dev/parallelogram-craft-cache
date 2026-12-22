@@ -32,6 +32,7 @@ use function count;
  */
 #[CoversClass(CloudflareApi::class)]
 #[UsesClass(CloudflareAnswer::class)]
+#[UsesClass(EdgeApiException::class)]
 #[Group('unit')]
 final class CloudflareApiTest extends TestCase
 {
@@ -69,6 +70,21 @@ final class CloudflareApiTest extends TestCase
     }
 
     #[Test]
+    public function callsABlockPageARejectionToo(): void
+    {
+        $api = $this->api(
+            new Response(403, [], '<!DOCTYPE html><html><body>Sorry, you have been blocked</body></html>'),
+        );
+
+        try {
+            $api->purgeUrls(['https://a/?page=../../etc/passwd']);
+            static::fail('A blocked purge should be passed on.');
+        } catch (EdgeApiException $exception) {
+            static::assertSame(['Cloudflare answered 403.', true], [$exception->getMessage(), $exception->rejected]);
+        }
+    }
+
+    #[Test]
     public function checksTheTokenCanReadTheZone(): void
     {
         $api = $this->api(
@@ -84,6 +100,19 @@ final class CloudflareApiTest extends TestCase
     }
 
     #[Test]
+    public function doesNotCallATemporaryFailureARejection(): void
+    {
+        $api = $this->api(new Response(429), new Response(500), new Response(429));
+
+        try {
+            $api->purgeUrls(['https://a/']);
+            static::fail('A purge that keeps failing should be refused.');
+        } catch (EdgeApiException $exception) {
+            static::assertFalse($exception->rejected);
+        }
+    }
+
+    #[Test]
     public function givesUpAfterThreeAttempts(): void
     {
         $api = $this->api(new Response(500), new Response(500), self::down());
@@ -93,8 +122,8 @@ final class CloudflareApiTest extends TestCase
             static::fail('A purge that keeps failing should be refused.');
         } catch (EdgeApiException $exception) {
             static::assertSame(
-                ["Cloudflare couldn't be reached: Connection refused", [1, 2, 3]],
-                [$exception->getMessage(), $this->waits],
+                ["Cloudflare couldn't be reached: Connection refused", false, [1, 2, 3]],
+                [$exception->getMessage(), $exception->rejected, $this->waits],
             );
         }
     }
@@ -149,7 +178,10 @@ final class CloudflareApiTest extends TestCase
             $api->purgeTags(['pc a']);
             static::fail('A refused purge should be passed on.');
         } catch (EdgeApiException $exception) {
-            static::assertSame(['Invalid tag', 1, []], [$exception->getMessage(), count($this->sent), $this->waits]);
+            static::assertSame(
+                ['Invalid tag', true, 1, []],
+                [$exception->getMessage(), $exception->rejected, count($this->sent), $this->waits],
+            );
         }
     }
 

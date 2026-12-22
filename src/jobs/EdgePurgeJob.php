@@ -21,7 +21,8 @@ use yii\queue\RetryableJobInterface;
  * Sends the tags and URLs waiting to be purged from the edge, a batch of
  * each, and queues another job while more are waiting. A refused purge
  * fails the job, which the queue tries again; what wasn't purged stays
- * waiting.
+ * waiting. A URL the edge keeps refusing while the credentials work is
+ * dropped, and logged, instead.
  *
  * @api
  */
